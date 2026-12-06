@@ -6,25 +6,28 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: 安装 CLI 并探测登录态路径
+      - name: 探测 CLI 登录态真实位置
+        env:
+          U: ${{ secrets.DCLOUD_USER }}
+          P: ${{ secrets.DCLOUD_PWD }}
         run: |
           set +e
-          curl -fL --retry 3 -o hbuilderx-cli.tar.gz "https://download1.dcloud.net.cn/download/HBuilderX.5.38.2026113003.linux_x64.full.tar.gz" 2>&1 | tail -2
+          curl -fL --retry 3 -o hbuilderx-cli.tar.gz "https://download1.dcloud.net.cn/download/HBuilderX.5.38.2026113003.linux_x64.full.tar.gz" 2>&1 | tail -1
           mkdir -p "$HOME/HBuilderX-cli"
           tar -zxf hbuilderx-cli.tar.gz -C "$HOME/HBuilderX-cli"
           CLI_BIN=$(find "$HOME/HBuilderX-cli" -maxdepth 3 -name cli -type f | head -1)
           CLI_DIR=$(dirname "$CLI_BIN")
           echo "$CLI_DIR" >> "$GITHUB_PATH"
-          echo "CLI_DIR=$CLI_DIR"
           chmod +x "$CLI_BIN"
-          echo "=== cli open 之前 home 目录 ==="
-          ls -la "$HOME" | head -30
-          echo "=== 执行 cli open ==="
-          "$CLI_BIN" open
+          cd "$CLI_DIR"
+          ./cli open
           sleep 5
-          echo "=== cli open 之后新增的配置目录 ==="
-          find "$HOME" -maxdepth 3 \( -iname "*hbuilder*" -o -iname "prefs" -o -iname ".user.json" -o -iname "*dcloud*" \) 2>/dev/null | head -30
-          echo "=== CLI 目录内容 ==="
-          ls -la "$CLI_DIR" | head -30
-          echo "=== cli user info 输出 ==="
-          "$CLI_BIN" user info 2>&1 | head -10
+          echo "=== 登录前 .config 全貌 ==="
+          find "$HOME/.config" -type f 2>/dev/null | head -40
+          echo "=== 尝试登录 ==="
+          ./cli user login --username "$U" --password "$P" 2>&1 | head -20
+          echo "exit=$?"
+          echo "=== 登录后新增文件（全 home 近 2 分钟内）==="
+          find "$HOME" -type f -mmin -3 2>/dev/null | grep -v "HBuilderX-cli/HBuilderX/" | head -50
+          echo "=== 登录后再查 config ==="
+          find "$HOME/.config" -type f 2>/dev/null | head -40
