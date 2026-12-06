@@ -99,19 +99,42 @@ jobs:
         working-directory: ios-hbuilderx
         run: node sync_ios_assets.js
 
-      # ---------- 6. 启动 CLI 并登录 DCloud ----------
-      - name: 登录 DCloud
+      # ---------- 6. 注入登录态并启动 CLI ----------
+      # 海外 runner 上 cli user login 会误报网络错误（云打包模块的网络探测失败），
+      # 故直接写入已登录的 prefs + .user.json 登录态，跳过在线登录。
+      - name: 注入 HBuilderX 登录态
         env:
-          DCLOUD_USER: ${{ secrets.DCLOUD_USER }}
-          DCLOUD_PWD: ${{ secrets.DCLOUD_PWD }}
+          HBUILDER_LOGIN: ${{ secrets.HBUILDER_LOGIN }}
         run: |
           set -e
-          if [ -z "$DCLOUD_USER" ] || [ -z "$DCLOUD_PWD" ]; then
-            echo "::error::缺少 Secret DCLOUD_USER / DCLOUD_PWD"; exit 1;
+          if [ -z "$HBUILDER_LOGIN" ]; then
+            echo "::error::缺少 Secret HBUILDER_LOGIN"; exit 1;
           fi
+          echo "$HBUILDER_LOGIN" | base64 -d > /tmp/hb_login.json
+          HBDIR="$HOME/.config/HBuilderX"
+          [ -d "$HBDIR" ] || HBDIR="$HOME/.local/share/HBuilderX"
+          mkdir -p "$HBDIR"
+          node -e '
+            const fs=require("fs"),os=require("os"),path=require("path");
+            const d=JSON.parse(fs.readFileSync("/tmp/hb_login.json","utf8"));
+            const candidates=[
+              path.join(os.homedir(),".config/HBuilderX"),
+              path.join(os.homedir(),".local/share/HBuilderX"),
+              path.join(os.homedir(),"HBuilderX"),
+              path.join(os.homedir(),".HBuilderX")
+            ];
+            for(const dir of candidates){
+              try{
+                fs.mkdirSync(dir,{recursive:true});
+                fs.writeFileSync(path.join(dir,"prefs"),d.prefs);
+                fs.writeFileSync(path.join(dir,".user.json"),d.userjson);
+                console.log("登录态已写入:",dir);
+              }catch(e){console.log("跳过",dir,e.message);}
+            }
+          '
           cli open
           sleep 5
-          cli user login --username "$DCLOUD_USER" --password "$DCLOUD_PWD"
+          cli user info || echo "（user info 在海外环境可能失败，继续）"
           cli project open --path "$PWD/ios-hbuilderx"
 
       # ---------- 7. 云打包 iOS ----------
