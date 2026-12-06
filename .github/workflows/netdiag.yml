@@ -6,18 +6,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: 测试 DCloud 域名连通性
+      - name: 全面测试 DCloud 域名
         run: |
           set +e
-          echo "=== dev.dcloud.net.cn ==="
-          curl -s -o /dev/null -w "HTTP %{http_code} 耗时 %{time_total}s\n" --max-time 15 https://dev.dcloud.net.cn
-          echo "=== account.dcloud.net.cn ==="
-          curl -s -o /dev/null -w "HTTP %{http_code} 耗时 %{time_total}s\n" --max-time 15 https://account.dcloud.net.cn
-          echo "=== ide.liuyingyong.cn ==="
-          curl -s -o /dev/null -w "HTTP %{http_code} 耗时 %{time_total}s\n" --max-time 15 https://ide.liuyingyong.cn
-          echo "=== hx.dcloud.net.cn ==="
-          curl -s -o /dev/null -w "HTTP %{http_code} 耗时 %{time_total}s\n" --max-time 15 https://hx.dcloud.net.cn
-          echo "=== service.dcloud.net.cn ==="
-          curl -s -o /dev/null -w "HTTP %{http_code} 耗时 %{time_total}s\n" --max-time 15 https://service.dcloud.net.cn
-          echo "=== 国内通用 ==="
-          curl -s -o /dev/null -w "baidu HTTP %{http_code} 耗时 %{time_total}s\n" --max-time 15 https://www.baidu.com
+          for h in account.dcloud.net.cn dev.dcloud.net.cn ide.liuyingyong.cn ide.dcloud.io log.liuyingyong.cn stream.dcloud.net.cn update.dcloud.net.cn uniapp.dcloud.net.cn ext.liuyingyong.cn resource-aliyun.liuyingyong.cn; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 "https://$h" 2>/dev/null)
+            echo "$h -> $code"
+          done
+          echo "=== 测试登录 API 端点 ==="
+          curl -s --max-time 15 -X POST "https://ide.liuyingyong.cn/user/login" -H "Content-Type: application/json" -d '{}' | head -c 300
+          echo ""
+          echo "=== DNS 解析 ==="
+          for h in account.dcloud.net.cn ide.liuyingyong.cn; do echo -n "$h: "; getent hosts $h | head -1; done
