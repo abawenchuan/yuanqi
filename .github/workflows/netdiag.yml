@@ -1,0 +1,23 @@
+name: 网络诊断
+on:
+  workflow_dispatch:
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 测试 DCloud 域名连通性
+        run: |
+          set +e
+          echo "=== dev.dcloud.net.cn ==="
+          curl -s -o /dev/null -w "HTTP %{http_code} 耗时 %{time_total}s\n" --max-time 15 https://dev.dcloud.net.cn
+          echo "=== account.dcloud.net.cn ==="
+          curl -s -o /dev/null -w "HTTP %{http_code} 耗时 %{time_total}s\n" --max-time 15 https://account.dcloud.net.cn
+          echo "=== ide.liuyingyong.cn ==="
+          curl -s -o /dev/null -w "HTTP %{http_code} 耗时 %{time_total}s\n" --max-time 15 https://ide.liuyingyong.cn
+          echo "=== hx.dcloud.net.cn ==="
+          curl -s -o /dev/null -w "HTTP %{http_code} 耗时 %{time_total}s\n" --max-time 15 https://hx.dcloud.net.cn
+          echo "=== service.dcloud.net.cn ==="
+          curl -s -o /dev/null -w "HTTP %{http_code} 耗时 %{time_total}s\n" --max-time 15 https://service.dcloud.net.cn
+          echo "=== 国内通用 ==="
+          curl -s -o /dev/null -w "baidu HTTP %{http_code} 耗时 %{time_total}s\n" --max-time 15 https://www.baidu.com
