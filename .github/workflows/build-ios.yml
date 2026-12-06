@@ -51,7 +51,7 @@ jobs:
           echo "CLI_DIR=$CLI_DIR" >> "$GITHUB_ENV"
           echo "$CLI_DIR" >> "$GITHUB_PATH"
           chmod +x "$CLI_BIN"
-          "$CLI_BIN" ver
+          echo "CLI 就绪: $CLI_BIN（open 将在登录步骤执行）"
 
       # ---------- 3. 写入真实 appid（占位符会导致打包失败）----------
       - name: 写入 DCloud appid
@@ -110,6 +110,7 @@ jobs:
             echo "::error::缺少 Secret DCLOUD_USER / DCLOUD_PWD"; exit 1;
           fi
           cli open
+          sleep 5
           cli user login --username "$DCLOUD_USER" --password "$DCLOUD_PWD"
           cli project open --path "$PWD/ios-hbuilderx"
 
