@@ -4,17 +4,27 @@ on:
 jobs:
   diag:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
-      - name: 全面测试 DCloud 域名
+      - name: 安装 CLI 并探测登录态路径
         run: |
           set +e
-          for h in account.dcloud.net.cn dev.dcloud.net.cn ide.liuyingyong.cn ide.dcloud.io log.liuyingyong.cn stream.dcloud.net.cn update.dcloud.net.cn uniapp.dcloud.net.cn ext.liuyingyong.cn resource-aliyun.liuyingyong.cn; do
-            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 "https://$h" 2>/dev/null)
-            echo "$h -> $code"
-          done
-          echo "=== 测试登录 API 端点 ==="
-          curl -s --max-time 15 -X POST "https://ide.liuyingyong.cn/user/login" -H "Content-Type: application/json" -d '{}' | head -c 300
-          echo ""
-          echo "=== DNS 解析 ==="
-          for h in account.dcloud.net.cn ide.liuyingyong.cn; do echo -n "$h: "; getent hosts $h | head -1; done
+          curl -fL --retry 3 -o hbuilderx-cli.tar.gz "https://download1.dcloud.net.cn/download/HBuilderX.5.38.2026113003.linux_x64.full.tar.gz" 2>&1 | tail -2
+          mkdir -p "$HOME/HBuilderX-cli"
+          tar -zxf hbuilderx-cli.tar.gz -C "$HOME/HBuilderX-cli"
+          CLI_BIN=$(find "$HOME/HBuilderX-cli" -maxdepth 3 -name cli -type f | head -1)
+          CLI_DIR=$(dirname "$CLI_BIN")
+          echo "$CLI_DIR" >> "$GITHUB_PATH"
+          echo "CLI_DIR=$CLI_DIR"
+          chmod +x "$CLI_BIN"
+          echo "=== cli open 之前 home 目录 ==="
+          ls -la "$HOME" | head -30
+          echo "=== 执行 cli open ==="
+          "$CLI_BIN" open
+          sleep 5
+          echo "=== cli open 之后新增的配置目录 ==="
+          find "$HOME" -maxdepth 3 \( -iname "*hbuilder*" -o -iname "prefs" -o -iname ".user.json" -o -iname "*dcloud*" \) 2>/dev/null | head -30
+          echo "=== CLI 目录内容 ==="
+          ls -la "$CLI_DIR" | head -30
+          echo "=== cli user info 输出 ==="
+          "$CLI_BIN" user info 2>&1 | head -10
