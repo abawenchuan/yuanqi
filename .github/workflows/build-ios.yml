@@ -57,6 +57,7 @@ jobs:
       - name: 写入 DCloud appid
         env:
           DCLOUD_APPID: ${{ secrets.DCLOUD_APPID }}
+          APP_VERSION: ${{ github.event.inputs.version }}
         run: |
           set -e
           if [ -z "$DCLOUD_APPID" ]; then
@@ -73,8 +74,6 @@ jobs:
             fs.writeFileSync(p, s);
             console.log("appid:", process.env.DCLOUD_APPID, "版本:", v);
           '
-        env:
-          APP_VERSION: ${{ github.event.inputs.version }}
 
       # ---------- 4. 注入证书与描述文件 ----------
       - name: 注入 iOS 证书
