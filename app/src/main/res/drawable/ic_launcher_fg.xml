@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- 深空背景：径向渐变（中心微亮，边缘深邃） -->
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="54"
+                android:centerY="50"
+                android:gradientRadius="72"
+                android:startColor="#1b2a52"
+                android:centerColor="#101833"
+                android:endColor="#05070f" />
+        </aapt:attr>
+    </path>
+
+    <!-- 星点 -->
+    <path android:fillColor="#ffffff" android:fillAlpha="0.9"
+        android:pathData="M20,22m-1.1,0a1.1,1.1 0 1,1 2.2,0a1.1,1.1 0 1,1 -2.2,0" />
+    <path android:fillColor="#cfe8ff" android:fillAlpha="0.7"
+        android:pathData="M88,18m-0.9,0a0.9,0.9 0 1,1 1.8,0a0.9,0.9 0 1,1 -1.8,0" />
+    <path android:fillColor="#ffffff" android:fillAlpha="0.6"
+        android:pathData="M92,62m-1,0a1,1 0 1,1 2,0a1,1 0 1,1 -2,0" />
+    <path android:fillColor="#b8d8ff" android:fillAlpha="0.55"
+        android:pathData="M14,74m-0.9,0a0.9,0.9 0 1,1 1.8,0a0.9,0.9 0 1,1 -1.8,0" />
+    <path android:fillColor="#ffffff" android:fillAlpha="0.45"
+        android:pathData="M76,88m-0.8,0a0.8,0.8 0 1,1 1.6,0a0.8,0.8 0 1,1 -1.6,0" />
+    <path android:fillColor="#ffffff" android:fillAlpha="0.5"
+        android:pathData="M30,90m-0.8,0a0.8,0.8 0 1,1 1.6,0a0.8,0.8 0 1,1 -1.6,0" />
+
+    <!-- 外圈光晕 -->
+    <path android:fillColor="#4f7dff" android:fillAlpha="0.10"
+        android:pathData="M54,54m-26,0a26,26 0 1,1 52,0a26,26 0 1,1 -52,0" />
+    <path android:fillColor="#4f7dff" android:fillAlpha="0.14"
+        android:pathData="M54,54m-20,0a20,20 0 1,1 40,0a20,20 0 1,1 -40,0" />
+
+    <!-- 轨道 1：rotate -28° 霓虹蓝 -->
+    <group android:rotation="-28" android:pivotX="54" android:pivotY="54">
+        <path
+            android:strokeColor="#53b9ff"
+            android:strokeWidth="2.6"
+            android:pathData="M54,54m-32,0a32,12.5 0 1,1 64,0a32,12.5 0 1,1 -64,0" />
+    </group>
+
+    <!-- 轨道 2：rotate 32° 青紫 -->
+    <group android:rotation="32" android:pivotX="54" android:pivotY="54">
+        <path
+            android:strokeColor="#8f7bff"
+            android:strokeWidth="2.2"
+            android:pathData="M54,54m-31,0a31,11.5 0 1,1 62,0a31,11.5 0 1,1 -62,0" />
+    </group>
+
+    <!-- 轨道 3：rotate 88° 冰蓝细线 -->
+    <group android:rotation="88" android:pivotX="54" android:pivotY="54">
+        <path
+            android:strokeColor="#67e8f9"
+            android:strokeWidth="1.8"
+            android:pathData="M54,54m-29,0a29,10 0 1,1 58,0a29,10 0 1,1 -58,0" />
+    </group>
+
+    <!-- 轨道电子 -->
+    <path android:fillColor="#e8f7ff"
+        android:pathData="M78.6,36.6m-3.2,0a3.2,3.2 0 1,1 6.4,0a3.2,3.2 0 1,1 -6.4,0" />
+    <path android:fillColor="#ffffff" android:fillAlpha="0.85"
+        android:pathData="M78.6,36.6m-1.7,0a1.7,1.7 0 1,1 3.4,0a1.7,1.7 0 1,1 -3.4,0" />
+    <path android:fillColor="#d8ccff"
+        android:pathData="M25.5,63.5m-2.9,0a2.9,2.9 0 1,1 5.8,0a2.9,2.9 0 1,1 -5.8,0" />
+    <path android:fillColor="#ffffff" android:fillAlpha="0.8"
+        android:pathData="M25.5,63.5m-1.5,0a1.5,1.5 0 1,1 3,0a1.5,1.5 0 1,1 -3,0" />
+    <path android:fillColor="#c8fbff"
+        android:pathData="M55.5,82.8m-2.6,0a2.6,2.6 0 1,1 5.2,0a2.6,2.6 0 1,1 -5.2,0" />
+
+    <!-- 中心原子核：光晕 + 亮核 -->
+    <path android:fillColor="#7db8ff" android:fillAlpha="0.35"
+        android:pathData="M54,54m-12,0a12,12 0 1,1 24,0a12,12 0 1,1 -24,0" />
+    <path android:fillColor="#a8d4ff" android:fillAlpha="0.5"
+        android:pathData="M54,54m-8.5,0a8.5,8.5 0 1,1 17,0a8.5,8.5 0 1,1 -17,0" />
+    <path android:fillColor="#ffffff"
+        android:pathData="M54,54m-5.2,0a5.2,5.2 0 1,1 10.4,0a5.2,5.2 0 1,1 -10.4,0" />
+    <path android:fillColor="#eaf6ff" android:fillAlpha="0.9"
+        android:pathData="M51.5,51.5m-1.8,0a1.8,1.8 0 1,1 3.6,0a1.8,1.8 0 1,1 -3.6,0" />
+</vector>

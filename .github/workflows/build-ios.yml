@@ -1,0 +1,167 @@
+# ============================================================
+# 源起 · iOS IPA 云打包（GitHub Actions）
+# ------------------------------------------------------------
+# 用 DCloud 官方 Linux CLI 云打包，不需要 Mac。
+# 证书 / 描述文件 / DCloud 账号全部放 GitHub Secrets，不入库。
+#
+# 触发：GitHub 仓库 Actions 页 → Run workflow（可填版本号/类型）
+# 产物：IPA 作为 Artifact，跑完点开即可下载。
+# ============================================================
+name: 源起 · iOS 云打包
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '版本号（如 3.4.0）'
+        required: true
+        default: '3.4.0'
+      build_type:
+        description: '包类型：app-store 上架包 / ad-hoc 测试包'
+        required: true
+        type: choice
+        default: 'ad-hoc'
+        options:
+          - ad-hoc
+          - app-store
+
+jobs:
+  build-ios:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      # ---------- 1. 拉代码 ----------
+      - name: 检出项目
+        uses: actions/checkout@v4
+
+      # ---------- 2. 安装 DCloud Linux CLI ----------
+      - name: 安装 HBuilderX Linux CLI
+        run: |
+          set -e
+          echo "下载 DCloud Linux CLI（约 1.4GB，需几分钟）..."
+          # DCloud 官方 Linux CLI 稳定版直链；版本更新见 hx.dcloud.net.cn/Tutorial/install/linux-cli
+          CLI_URL="https://download1.dcloud.net.cn/download/HBuilderX.5.38.2026113003.linux_x64.full.tar.gz"
+          curl -fL --retry 3 -o hbuilderx-cli.tar.gz "$CLI_URL"
+          mkdir -p "$HOME/HBuilderX-cli"
+          tar -zxf hbuilderx-cli.tar.gz -C "$HOME/HBuilderX-cli"
+          CLI_BIN=$(find "$HOME/HBuilderX-cli" -maxdepth 3 -name cli -type f | head -1)
+          if [ -z "$CLI_BIN" ]; then echo "::error::找不到 cli 可执行文件"; exit 1; fi
+          CLI_DIR=$(dirname "$CLI_BIN")
+          echo "CLI_DIR=$CLI_DIR" >> "$GITHUB_ENV"
+          echo "$CLI_DIR" >> "$GITHUB_PATH"
+          chmod +x "$CLI_BIN"
+          "$CLI_BIN" ver
+
+      # ---------- 3. 写入真实 appid（占位符会导致打包失败）----------
+      - name: 写入 DCloud appid
+        env:
+          DCLOUD_APPID: ${{ secrets.DCLOUD_APPID }}
+        run: |
+          set -e
+          if [ -z "$DCLOUD_APPID" ]; then
+            echo "::error::缺少 Secret DCLOUD_APPID，请在仓库 Settings → Secrets 里配置"
+            exit 1
+          fi
+          node -e '
+            const fs = require("fs");
+            const p = "ios-hbuilderx/manifest.json";
+            let s = fs.readFileSync(p, "utf8");
+            s = s.replace(/__UNI__[0-9A-Za-z]+/, process.env.DCLOUD_APPID);
+            const v = process.env.APP_VERSION || "3.4.0";
+            s = s.replace(/"versionName"\s*:\s*"[^"]*"/, `"versionName" : "${v}"`);
+            fs.writeFileSync(p, s);
+            console.log("appid:", process.env.DCLOUD_APPID, "版本:", v);
+          '
+        env:
+          APP_VERSION: ${{ github.event.inputs.version }}
+
+      # ---------- 4. 注入证书与描述文件 ----------
+      - name: 注入 iOS 证书
+        env:
+          IOS_P12_B64: ${{ secrets.IOS_P12_B64 }}
+          IOS_P12_PWD: ${{ secrets.IOS_P12_PWD }}
+          IOS_PROV_B64: ${{ secrets.IOS_PROV_B64 }}
+          IOS_BUNDLE_ID: ${{ secrets.IOS_BUNDLE_ID }}
+        run: |
+          set -e
+          for k in IOS_P12_B64 IOS_P12_PWD IOS_PROV_B64 IOS_BUNDLE_ID; do
+            eval "v=\${$k}"
+            if [ -z "$v" ]; then echo "::error::缺少 Secret $k"; exit 1; fi
+          done
+          mkdir -p "$RUNNER_TEMP/ioscert"
+          echo "$IOS_P12_B64"  | base64 -d > "$RUNNER_TEMP/ioscert/cert.p12"
+          echo "$IOS_PROV_B64" | base64 -d > "$RUNNER_TEMP/ioscert/profile.mobileprovision"
+          echo "CERT_DIR=$RUNNER_TEMP/ioscert" >> "$GITHUB_ENV"
+          echo "证书已就绪，bundle id: $IOS_BUNDLE_ID"
+
+      # ---------- 5. 同步 H5 资产到 iOS 工程 ----------
+      - name: 同步 H5 资产
+        working-directory: ios-hbuilderx
+        run: node sync_ios_assets.js
+
+      # ---------- 6. 启动 CLI 并登录 DCloud ----------
+      - name: 登录 DCloud
+        env:
+          DCLOUD_USER: ${{ secrets.DCLOUD_USER }}
+          DCLOUD_PWD: ${{ secrets.DCLOUD_PWD }}
+        run: |
+          set -e
+          if [ -z "$DCLOUD_USER" ] || [ -z "$DCLOUD_PWD" ]; then
+            echo "::error::缺少 Secret DCLOUD_USER / DCLOUD_PWD"; exit 1;
+          fi
+          cli open
+          cli user login --username "$DCLOUD_USER" --password "$DCLOUD_PWD"
+          cli project open --path "$PWD/ios-hbuilderx"
+
+      # ---------- 7. 云打包 iOS ----------
+      # 注意：DCloud 云打包成功后输出的是【临时下载链接】（仅可下载 5 次），
+      # 不是本地 IPA 文件。这里从日志里抓 URL 再 curl 下载成真实 IPA。
+      - name: 云打包 IPA
+        env:
+          IOS_BUNDLE_ID: ${{ secrets.IOS_BUNDLE_ID }}
+          IOS_P12_PWD: ${{ secrets.IOS_P12_PWD }}
+        run: |
+          set -o pipefail
+          echo "开始云打包（含 iPhone + iPad）..."
+          cli pack \
+            --project ios-hbuilderx \
+            --platform ios \
+            --safemode false \
+            --ios.bundle "$IOS_BUNDLE_ID" \
+            --ios.supporteddevice iPhone,iPad \
+            --ios.profile "$CERT_DIR/profile.mobileprovision" \
+            --ios.certfile "$CERT_DIR/cert.p12" \
+            --ios.certpassword "$IOS_P12_PWD" 2>&1 | tee pack.log
+
+          echo "=== 从日志提取 IPA 下载链接（云打包异步，最多等 12 分钟）==="
+          DL_URL=""
+          for i in $(seq 1 24); do
+            DL_URL=$(grep -oE 'https://service\.dcloud\.net\.cn/build/download/[a-zA-Z0-9-]+' pack.log | tail -1)
+            if [ -n "$DL_URL" ]; then
+              echo "✓ 第 $i 次检查拿到链接"; break
+            fi
+            echo "  等待打包完成... ($i/24)"
+            sleep 30
+            # 轮询云打包状态并追加到日志
+            cli pack status --project ios-hbuilderx 2>&1 | tee -a pack.log || true
+          done
+          if [ -z "$DL_URL" ]; then
+            echo "::error::等待超时，未找到 IPA 下载链接。查看上方日志。"
+            echo "--- pack.log 尾部 ---"; tail -60 pack.log
+            exit 1
+          fi
+          echo "下载链接: $DL_URL"
+          mkdir -p output
+          curl -fL --retry 3 -o "output/yuanqi-${{ github.event.inputs.version }}.ipa" "$DL_URL"
+          ls -lh output/
+          file output/*.ipa
+
+      # ---------- 8. 上传 IPA 为 Artifact ----------
+      - name: 上传 IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: yuanqi-ios-${{ github.event.inputs.version }}-${{ github.event.inputs.build_type }}
+          path: output/*.ipa
+          if-no-files-found: error
+          retention-days: 30

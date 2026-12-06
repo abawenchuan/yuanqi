@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Origin</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="delight.css">
+</head>
+<body>
+  <div id="app">
+    <!-- 主区：左侧动画区 + 右侧元素选择栏（左右分屏，元素栏常驻） -->
+    <div id="main-layout">
+      <!-- 左侧：内容区（标题 / 动画 + 底部说明） -->
+      <div id="content-view">
+        <!-- 初始欢迎页 -->
+        <div id="welcome">
+          <div class="welcome-title">Origin</div>
+          <div class="welcome-sub">Pick an element on the right<br>and explore its micro world</div>
+        </div>
+        <!-- 动画区（点元素后显示） -->
+        <div id="zoom-view"></div>
+      </div>
+
+      <!-- 右侧：元素选择栏（常驻，可上下滑动） -->
+      <div id="element-bar">
+        <div id="element-bar-top">
+          <div class="sb-btn" id="lang-btn" onclick="toggleLang()">
+            <span class="sb-label" id="lang-btn-label">LANG</span>
+            <span class="sb-ico" id="lang-btn-txt">中</span>
+          </div>
+          <div class="sb-btn" id="acct-btn" onclick="openAccount()">
+            <span class="sb-label" id="acct-btn-label">ID</span>
+            <span class="sb-ico">👤</span>
+          </div>
+          <div class="sb-btn" id="about-btn" onclick="showAbout()">
+            <span class="sb-label" id="about-btn-label">INFO</span>
+            <span class="sb-ico">ⓘ</span>
+          </div>
+        </div>
+        <div id="periodic-table"></div>
+      </div>
+    </div>
+
+    <!-- 底部功能栏：原子 / 分子 / 太阳系 -->
+    <div id="bottom-bar">
+      <div id="btn-element" class="bb-btn active">
+        <span class="bb-icon">⚛</span>
+        <span class="bb-label" id="bb-element-label">Atom</span>
+      </div>
+      <div id="btn-molecules" class="bb-btn">
+        <span class="bb-icon">🧪</span>
+        <span class="bb-label" id="bb-molecules-label">Common Molecules</span>
+      </div>
+      <div id="btn-solar" class="bb-btn">
+        <span class="bb-icon">🪐</span>
+        <span class="bb-label" id="bb-solar-label">Solar System</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 关于 / 合规信息弹窗（备案号 + 隐私政策 / 协议入口） -->
+  <div id="about-modal" onclick="if(event.target===this)closeAbout()"></div>
+
+  <script>
+    // 静默错误捕获（不显示到屏幕，仅 console）
+    window.addEventListener('error', function(e) { /* console.error(e.message) */ });
+    window.addEventListener('unhandledrejection', function(e) { /* console.error(e.reason) */ });
+  </script>
+  <!-- uni-app web-view 通信库：提供 window.uni.postMessage -->
+  <script src="uni.webview.js"></script>
+  <!-- iOS 桥接层（必须排在其它脚本之前） -->
+  <script src="bridge-ios.js"></script>
+  <script src="config.js"></script>
+  <script src="data.js"></script>
+  <script src="physics.js"></script>
+  <script src="science.js"></script>
+  <script src="molecules.js"></script>
+  <script src="molecule_desc.js"></script>
+  <script src="molecule_img.js"></script>
+  <script src="lang.js"></script>
+  <script src="privacy.js"></script>
+  <script src="account.js"></script>
+  <script src="membership.js"></script>
+  <script src="main.js"></script>
+  <script src="atom.js"></script>
+  <script src="nucleus.js"></script>
+  <script src="nucleon.js"></script>
+  <script src="quark.js"></script>
+  <script src="crystal.js"></script>
+  <script src="molecule3d.js"></script>
+  <script src="textures.js"></script>
+  <script src="solar.js"></script>
+  <script src="delight.js"></script>
+</body>
+</html>

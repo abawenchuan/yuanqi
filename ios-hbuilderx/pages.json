@@ -1,0 +1,21 @@
+{
+  "pages": [
+    {
+      "path": "pages/index/index",
+      "style": {
+        "navigationBarTitleText": "源起",
+        "app-plus": {
+          "bounce": "none",
+          "titleNView": false,
+          "scrollIndicator": "none",
+          "popGesture": "none"
+        }
+      }
+    }
+  ],
+  "globalStyle": {
+    "navigationStyle": "custom",
+    "backgroundColor": "#000000",
+    "navigationBarTextStyle": "white"
+  }
+}

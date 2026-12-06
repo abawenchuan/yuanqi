@@ -1,0 +1,43 @@
+# ===== 构建产物 =====
+*.apk
+*.ipa
+*.aab
+unpackage/
+build/
+dist/
+
+# ===== 签名材料（绝不入库，用 GitHub Secrets）=====
+*.p12
+*.mobileprovision
+*.p8
+*.cer
+*.key
+*.keystore
+*.jks
+*cert*.pem
+*.provisionprofile
+# 含证书密码与 Base64，仅本机用，绝不入库
+Secrets一键复制.html
+
+# ===== 大体积非代码材料 =====
+软著材料/
+备案材料-源起/
+上架素材/
+# 本地工具链（含 JDK/SDK，体积大且机器相关）
+.shot/
+# 本地构建中间件
+android-build/
+
+# ===== 缓存 / 临时 / 系统 =====
+__pycache__/
+*.pyc
+node_modules/
+.DS_Store
+Thumbs.db
+*.log
+
+# ===== 本地隐私配置 =====
+.workbuddy/
+*.local
+.env
+.env.*

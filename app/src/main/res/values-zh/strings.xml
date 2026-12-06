@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 中文系统：桌面名称保持备案名「源起」 -->
+    <string name="app_name">源起</string>
+</resources>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 默认（非中文系统）：英文名 Origin -->
+    <string name="app_name">Origin</string>
+</resources>

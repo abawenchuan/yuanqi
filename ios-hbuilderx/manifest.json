@@ -1,0 +1,81 @@
+{
+    "name" : "源起",
+    "appid" : "__UNI__E57BBE1",
+    "description" : "源起 · 微观世界科普软件",
+    "versionName" : "3.3.0",
+    "versionCode" : "330",
+    "transformPx" : false,
+    "locale" : "zh-Hans",
+    "app-plus" : {
+        "usingComponents" : true,
+        "nvueCompiler" : "uni-app",
+        "nvueStyleCompiler" : "uni-app",
+        "compilerVersion" : 3,
+        "statusbar" : {
+            "immersed" : true,
+            "style" : "light",
+            "background" : "#0B1220"
+        },
+        "screenOrientation" : [ "portrait-primary", "portrait-secondary", "landscape-primary", "landscape-secondary" ],
+        "splashscreen" : {
+            "alwaysShowBeforeRender" : true,
+            "waiting" : false,
+            "autoclose" : true,
+            "delay" : 0
+        },
+        "modules" : {
+            "Payment" : {}
+        },
+        "distribute" : {
+            "syncDebug" : false,
+            "ios" : {
+                "appid" : "com.jianwu.yuanqi",
+                "devices" : "universal",
+                "dSYMs" : false,
+                "idfa" : false,
+                "capabilities" : {
+                    "entitlements" : {},
+                    "plists" : {}
+                },
+                "privacyDescription" : {}
+            },
+            "sdkConfigs" : {
+                "payment" : {
+                    "appleiap" : {}
+                }
+            },
+            "icons" : {
+                "ios" : {
+                    "prerendered" : false,
+                    "appstore" : "static/icons/icon-1024.png",
+                    "iphone" : {
+                        "app@2x" : "static/icons/icon-120.png",
+                        "app@3x" : "static/icons/icon-180.png",
+                        "spotlight@2x" : "static/icons/icon-80.png",
+                        "spotlight@3x" : "static/icons/icon-120.png",
+                        "settings@2x" : "static/icons/icon-58.png",
+                        "settings@3x" : "static/icons/icon-87.png",
+                        "notification@2x" : "static/icons/icon-40.png",
+                        "notification@3x" : "static/icons/icon-60.png"
+                    },
+                    "ipad" : {
+                        "app" : "static/icons/icon-76.png",
+                        "app@2x" : "static/icons/icon-152.png",
+                        "proapp@2x" : "static/icons/icon-167.png",
+                        "spotlight" : "static/icons/icon-40.png",
+                        "spotlight@2x" : "static/icons/icon-80.png",
+                        "settings" : "static/icons/icon-29.png",
+                        "settings@2x" : "static/icons/icon-58.png",
+                        "notification" : "static/icons/icon-20.png",
+                        "notification@2x" : "static/icons/icon-40.png"
+                    }
+                }
+            },
+            "splashscreen" : {}
+        },
+        "error" : {
+            "url" : ""
+        }
+    },
+    "vueVersion" : "3"
+}
