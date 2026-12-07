@@ -1913,6 +1913,7 @@ function openTrueView() {
   let drag = false, pinching = false, lastX = 0, lastY = 0, moved = 0, downT = 0;
   let downX = 0, downY = 0;     // 按下时的位置：点选判定用这个（按住期间画面可能还在动）
   let tapBodies = [];           // 按下那一刻的天体屏幕位置快照
+  let tapLabels = [];           // 按下那一刻的名牌矩形快照（点文字也能选中）
   let tvBodiesScreen = [];      // 本帧各天体屏幕位置（供点选）
   const ptrs = new Map();       // pointerId -> {x,y}
   let gMode = null;             // 'rotate' | 'pan' | 'pinch'
@@ -1973,6 +1974,9 @@ function openTrueView() {
       lastX = p.x; lastY = p.y; moved = 0; downT = Date.now();
       downX = p.x; downY = p.y;
       tapBodies = tvBodiesScreen.slice();
+      tapLabels = tvLabels.filter(L => L.name && L.hit).map(L => ({
+        name: L.name, type: L.type, rKm: L.rKm, hit: L.hit
+      }));
     } else {
       drag = false; pinching = true;
       gMode = moveMode ? 'pan' : 'rotate';   // 双指：默认转画面，开了「移动」才平移
@@ -2060,12 +2064,22 @@ function openTrueView() {
       lastInteract = Date.now();
       gMode = null;
       if (!wasTap) return;
-      /* 点选：找最近天体（判定半径放宽，行星至少 26px，卫星 15px） */
+      /* 点选：① 先点名牌文字（整块文字区都是热区）；② 再扩大球体触摸半径
+         行星至少 38px、卫星 22px、彗星 24px —— 真实比例下球体常常只有几像素，
+         原来的 26/15 太小，手指几乎点不中。 */
       let best = null, bd = 1e9;
-      (tapBodies.length ? tapBodies : tvBodiesScreen).forEach(b => {
-        const hitR = b.type === 'moon' ? Math.max(b.R * 1.5 + 8, 15)
-                   : b.type === 'comet' ? Math.max(b.R * 1.5 + 10, 17)
-                   : Math.max(b.R * 1.5 + 12, 26);
+      /* ① 名牌文字命中（后画的优先：数组已按 prio 排序，倒序让小字也能被点到） */
+      for (let i = tapLabels.length - 1; i >= 0; i--) {
+        const L = tapLabels[i], r = L.hit;
+        if (px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h) {
+          best = { name: L.name, type: L.type, rKm: L.rKm }; bd = 0; break;
+        }
+      }
+      /* ② 球体命中：以到球心的距离为优先级，名牌命中时不再覆盖 */
+      if (!best) (tapBodies.length ? tapBodies : tvBodiesScreen).forEach(b => {
+        const hitR = b.type === 'moon' ? Math.max(b.R * 1.5 + 10, 22)
+                   : b.type === 'comet' ? Math.max(b.R * 1.5 + 12, 24)
+                   : Math.max(b.R * 1.5 + 18, 38);
         const d = Math.hypot(px - b.sx, py - b.sy);
         if (d < hitR && d < bd) { bd = d; best = b; }
       });
@@ -2795,7 +2809,8 @@ function openTrueView() {
               text: t(bd.cm.n, bd.cm.en),
               sub: sel ? (t('距日', 'From Sun') + ' ' + tvFmtAU(bd.dSun) + ' · ' + tvFmtLight(bd.dSun))
                        : (bd.R > 10 && LANG !== 'en' ? bd.cm.en : null),
-              fs: 8.5, sel: sel, prio: 4, tint: '150,215,255'
+              fs: 8.5, sel: sel, prio: 4, tint: '150,215,255',
+              name: bd.name, type: bd.type, rKm: bd.rKm
             });
           }
         } else if (bd.type === 'moon') {
@@ -2811,7 +2826,8 @@ function openTrueView() {
             tvLabels.push({
               sx: bd.q.sx, sy: bd.q.sy, R: Math.max(bd.R, 1.5),
               text: t(bd.name, par.e), sub: sub,
-              fs: 8.5, sel: sel, prio: 3
+              fs: 8.5, sel: sel, prio: 3,
+              name: bd.name, type: bd.type, rKm: bd.rKm
             });
           }
         } else {
@@ -2825,7 +2841,8 @@ function openTrueView() {
             sx: bd.q.sx, sy: bd.q.sy, R: Math.max(bd.R, 2),
             text: (LANG === 'en' ? enName : bd.name).toUpperCase(), sub: sub,
             fs: bd.R > 26 ? 10 : 9, sel: sel,
-            prio: (bd.name === '地球' ? -1 : (bd.R > 14 ? 0 : 2))
+            prio: (bd.name === '地球' ? -1 : (bd.R > 14 ? 0 : 2)),
+            name: bd.name, type: bd.type, rKm: bd.rKm
           });
         }
       }
@@ -2855,6 +2872,9 @@ function openTrueView() {
           ctx.fillStyle = 'rgba(170,188,220,0.45)';
           ctx.fillText(L.sub, cands[c][0], cands[c][1] + 11 * uiK);
         }
+        /* 记录名牌实际屏幕矩形，点文字也能选中这颗星（含副标题，四周放宽 4px 好点） */
+        if (L.name) L.hit = { x: cands[c][0] - 4, y: cands[c][1] - fsz - 4,
+                              w: tw + 8, h: boxH + 8 };
         break;
       }
     });
