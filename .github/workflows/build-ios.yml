@@ -1,8 +1,12 @@
 # ============================================================
-# 源起 · iOS IPA 云打包（GitHub Actions）
+# 源起 · iOS IPA 云打包（GitHub Actions / macOS Intel runner）
 # ------------------------------------------------------------
-# 用 DCloud 官方 Linux CLI 云打包，不需要 Mac。
-# 证书 / 描述文件 / DCloud 账号全部放 GitHub Secrets，不入库。
+# 用 DCloud 官方 HBuilderX CLI 云打包，runner 改为 macos-15-intel：
+# 1) 绕开 macOS arm64 runner 排队；
+# 2) 本机已登录的 HBuilderX 状态（含 .accoutArea.json / .device_id.cache /
+#    .ideglobalConfigure.json）在 macOS 上恢复路径一致，避免 Linux 上
+#    “登录态与设备 ID 绑定”导致的 user not login。
+# 证书 / 描述文件 / DCloud 登录态全部放 GitHub Secrets，不入库。
 #
 # 触发：GitHub 仓库 Actions 页 → Run workflow（可填版本号/类型）
 # 产物：IPA 作为 Artifact，跑完点开即可下载。
@@ -27,33 +31,30 @@ on:
 
 jobs:
   build-ios:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    runs-on: macos-15-intel
+    timeout-minutes: 45
 
     steps:
       # ---------- 1. 拉代码 ----------
       - name: 检出项目
         uses: actions/checkout@v4
 
-      # ---------- 2. 安装 DCloud Linux CLI ----------
-      - name: 安装 HBuilderX Linux CLI
+      # ---------- 2. 安装 HBuilderX（Mac dmg） ----------
+      - name: 安装 HBuilderX CLI
         run: |
           set -e
-          echo "下载 DCloud Linux CLI（约 1.4GB，需几分钟）..."
-          # DCloud 官方 Linux CLI 稳定版直链；版本更新见 hx.dcloud.net.cn/Tutorial/install/linux-cli
-          CLI_URL="https://download1.dcloud.net.cn/download/HBuilderX.5.38.2026113003.linux_x64.full.tar.gz"
-          curl -fL --retry 3 -o hbuilderx-cli.tar.gz "$CLI_URL"
-          mkdir -p "$HOME/HBuilderX-cli"
-          tar -zxf hbuilderx-cli.tar.gz -C "$HOME/HBuilderX-cli"
-          CLI_BIN=$(find "$HOME/HBuilderX-cli" -maxdepth 3 -name cli -type f | head -1)
-          if [ -z "$CLI_BIN" ]; then echo "::error::找不到 cli 可执行文件"; exit 1; fi
-          CLI_DIR=$(dirname "$CLI_BIN")
-          echo "CLI_DIR=$CLI_DIR" >> "$GITHUB_ENV"
-          echo "$CLI_DIR" >> "$GITHUB_PATH"
+          echo "下载 HBuilderX Mac 版..."
+          curl -fL --retry 3 -o "$RUNNER_TEMP/HBuilderX.dmg" \
+            "https://download1.dcloud.net.cn/download/HBuilderX.5.38.2026113003.dmg"
+          hdiutil attach "$RUNNER_TEMP/HBuilderX.dmg" -quiet -nobrowse
+          cp -R "/Volumes/HBuilderX/HBuilderX.app" "$RUNNER_TEMP/HBuilderX.app"
+          hdiutil detach "/Volumes/HBuilderX" -quiet
+          CLI_BIN="$RUNNER_TEMP/HBuilderX.app/Contents/MacOS/cli"
           chmod +x "$CLI_BIN"
-          echo "CLI 就绪: $CLI_BIN（open 将在登录步骤执行）"
+          echo "$RUNNER_TEMP/HBuilderX.app/Contents/MacOS" >> "$GITHUB_PATH"
+          echo "CLI 就绪: $CLI_BIN"
 
-      # ---------- 3. 写入真实 appid（占位符会导致打包失败）----------
+      # ---------- 3. 写入真实 appid ----------
       - name: 写入 DCloud appid
         env:
           DCLOUD_APPID: ${{ secrets.DCLOUD_APPID }}
@@ -61,7 +62,7 @@ jobs:
         run: |
           set -e
           if [ -z "$DCLOUD_APPID" ]; then
-            echo "::error::缺少 Secret DCLOUD_APPID，请在仓库 Settings → Secrets 里配置"
+            echo "::error::缺少 Secret DCLOUD_APPID"
             exit 1
           fi
           node -e '
@@ -75,7 +76,7 @@ jobs:
             console.log("appid:", process.env.DCLOUD_APPID, "版本:", v);
           '
 
-      # ---------- 4. 注入证书与描述文件 ----------
+      # ---------- 4. 注入 iOS 证书与描述文件 ----------
       - name: 注入 iOS 证书
         env:
           IOS_P12_B64: ${{ secrets.IOS_P12_B64 }}
@@ -89,57 +90,44 @@ jobs:
             if [ -z "$v" ]; then echo "::error::缺少 Secret $k"; exit 1; fi
           done
           mkdir -p "$RUNNER_TEMP/ioscert"
-          echo "$IOS_P12_B64"  | base64 -d > "$RUNNER_TEMP/ioscert/cert.p12"
-          echo "$IOS_PROV_B64" | base64 -d > "$RUNNER_TEMP/ioscert/profile.mobileprovision"
+          echo "$IOS_P12_B64"  | base64 -D > "$RUNNER_TEMP/ioscert/cert.p12"
+          echo "$IOS_PROV_B64" | base64 -D > "$RUNNER_TEMP/ioscert/profile.mobileprovision"
           echo "CERT_DIR=$RUNNER_TEMP/ioscert" >> "$GITHUB_ENV"
           echo "证书已就绪，bundle id: $IOS_BUNDLE_ID"
 
-      # ---------- 5. 同步 H5 资产到 iOS 工程 ----------
+      # ---------- 5. 同步 H5 资产 ----------
       - name: 同步 H5 资产
         working-directory: ios-hbuilderx
         run: node sync_ios_assets.js
 
-      # ---------- 6. 注入登录态并启动 CLI ----------
-      # 海外 runner 上 cli user login 会误报网络错误（云打包模块的网络探测失败），
-      # 故直接写入已登录的 prefs + .user.json 登录态，跳过在线登录。
-      - name: 注入 HBuilderX 登录态
+      # ---------- 6. 恢复本机已登录的 HBuilderX 状态 ----------
+      # 关键：macOS 上路径与本机一致，且携带设备 ID 缓存，避免在线登录
+      # 在海外 runner 上报 Network connection failed / user not login。
+      - name: 恢复 HBuilderX 登录态
         env:
-          HBUILDER_LOGIN: ${{ secrets.HBUILDER_LOGIN }}
+          HBUILDER_MAC_STATE: ${{ secrets.HBUILDER_MAC_STATE }}
         run: |
           set -e
-          if [ -z "$HBUILDER_LOGIN" ]; then
-            echo "::error::缺少 Secret HBUILDER_LOGIN"; exit 1;
+          if [ -z "$HBUILDER_MAC_STATE" ]; then
+            echo "::error::缺少 Secret HBUILDER_MAC_STATE"; exit 1;
           fi
-          echo "$HBUILDER_LOGIN" | base64 -d > /tmp/hb_login.json
-          HBDIR="$HOME/.config/HBuilderX"
-          [ -d "$HBDIR" ] || HBDIR="$HOME/.local/share/HBuilderX"
-          mkdir -p "$HBDIR"
-          node -e '
-            const fs=require("fs"),os=require("os"),path=require("path");
-            const d=JSON.parse(fs.readFileSync("/tmp/hb_login.json","utf8"));
-            const candidates=[
-              path.join(os.homedir(),".config/HBuilderX"),
-              path.join(os.homedir(),".local/share/HBuilderX"),
-              path.join(os.homedir(),"HBuilderX"),
-              path.join(os.homedir(),".HBuilderX")
-            ];
-            for(const dir of candidates){
-              try{
-                fs.mkdirSync(dir,{recursive:true});
-                fs.writeFileSync(path.join(dir,"prefs"),d.prefs);
-                fs.writeFileSync(path.join(dir,".user.json"),d.userjson);
-                console.log("登录态已写入:",dir);
-              }catch(e){console.log("跳过",dir,e.message);}
-            }
-          '
+          echo "$HBUILDER_MAC_STATE" | base64 -D | tar -xz -C "$HOME"
+          echo "登录态已恢复到:"
+          ls -l "$HOME/Library/Application Support/HBuilder X/.user.json" \
+                "$HOME/Library/Caches/HBuilder X/.accoutArea.json" \
+                "$HOME/Library/Caches/HBuilder X/.device_id.cache" \
+                "$HOME/Library/Caches/HBuilder X/.ideglobalConfigure.json"
+
+      # ---------- 7. 启动 CLI 并打开项目 ----------
+      - name: 启动 HBuilderX CLI
+        run: |
+          set -e
           cli open
-          sleep 5
-          cli user info || echo "（user info 在海外环境可能失败，继续）"
+          sleep 8
+          cli user info || echo "（user info 失败不阻断，继续打包）"
           cli project open --path "$PWD/ios-hbuilderx"
 
-      # ---------- 7. 云打包 iOS ----------
-      # 注意：DCloud 云打包成功后输出的是【临时下载链接】（仅可下载 5 次），
-      # 不是本地 IPA 文件。这里从日志里抓 URL 再 curl 下载成真实 IPA。
+      # ---------- 8. 云打包 iOS ----------
       - name: 云打包 IPA
         env:
           IOS_BUNDLE_ID: ${{ secrets.IOS_BUNDLE_ID }}
@@ -157,21 +145,20 @@ jobs:
             --ios.certfile "$CERT_DIR/cert.p12" \
             --ios.certpassword "$IOS_P12_PWD" 2>&1 | tee pack.log
 
-          echo "=== 从日志提取 IPA 下载链接（云打包异步，最多等 12 分钟）==="
+          echo "=== 从日志提取 IPA 下载链接（云打包异步，最多等 15 分钟）==="
           DL_URL=""
-          for i in $(seq 1 24); do
+          for i in $(seq 1 30); do
             DL_URL=$(grep -oE 'https://service\.dcloud\.net\.cn/build/download/[a-zA-Z0-9-]+' pack.log | tail -1)
             if [ -n "$DL_URL" ]; then
               echo "✓ 第 $i 次检查拿到链接"; break
             fi
-            echo "  等待打包完成... ($i/24)"
+            echo "  等待打包完成... ($i/30)"
             sleep 30
-            # 轮询云打包状态并追加到日志
             cli pack status --project ios-hbuilderx 2>&1 | tee -a pack.log || true
           done
           if [ -z "$DL_URL" ]; then
             echo "::error::等待超时，未找到 IPA 下载链接。查看上方日志。"
-            echo "--- pack.log 尾部 ---"; tail -60 pack.log
+            echo "--- pack.log 尾部 ---"; tail -80 pack.log
             exit 1
           fi
           echo "下载链接: $DL_URL"
@@ -180,7 +167,7 @@ jobs:
           ls -lh output/
           file output/*.ipa
 
-      # ---------- 8. 上传 IPA 为 Artifact ----------
+      # ---------- 9. 上传 IPA 为 Artifact ----------
       - name: 上传 IPA
         uses: actions/upload-artifact@v4
         with:
