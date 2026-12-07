@@ -41,3 +41,6 @@ Thumbs.db
 *.local
 .env
 .env.*
+
+# ===== 本地临时备份（整合前快照，不入库）=====
+.backup-before-*/

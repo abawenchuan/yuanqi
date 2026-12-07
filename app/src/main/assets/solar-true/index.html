@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>太阳系</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <div id="app">
+    <div id="main-layout">
+      <div id="content-view">
+        <!-- 欢迎页（源起引擎要求此元素存在，太阳系打开时自动隐藏） -->
+        <div id="welcome">
+          <div class="welcome-title">太阳系</div>
+          <div class="welcome-sub">两个视角，看同一片星空</div>
+        </div>
+        <!-- 动画视图（两个菜单共用，由各自引擎重建内容） -->
+        <div id="zoom-view"></div>
+      </div>
+
+      <!-- 右侧栏：菜单一显示时间线，菜单二隐藏 -->
+      <div id="element-bar">
+        <div id="element-bar-top"></div>
+        <div id="periodic-table"></div>
+      </div>
+    </div>
+
+    <!-- 底部菜单：两个视图切换（贴屏幕底边通栏） -->
+    <div id="tab-bar">
+      <div class="tab active" id="tab-classic" onclick="showMenu1()">
+        <span class="tab-ico">🪐</span>
+        <span class="tab-label">经典版</span>
+      </div>
+      <div class="tab" id="tab-true" onclick="showMenu2()">
+        <span class="tab-ico">🔭</span>
+        <span class="tab-label">真实比例</span>
+      </div>
+      <div id="lang-btn">EN</div>
+    </div>
+  </div>
+
+  <script>
+    // 静默错误捕获（不显示到屏幕，仅 console）
+    window.addEventListener('error', function(e) { /* console.error(e.message) */ });
+    window.addEventListener('unhandledrejection', function(e) { /* console.error(e.reason) */ });
+  </script>
+  <script src="textures.js"></script>
+  <script src="satmaps.js"></script>
+  <script src="solar.js"></script>
+  <script src="trueview.js"></script>
+  <script src="earthlive.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

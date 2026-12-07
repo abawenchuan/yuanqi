@@ -61,7 +61,7 @@ const VOYAGERS = [
 ];
 
 /* 轨道距离的两种画法：
-   real    = 真实比例（严格线性，1 AU 一格）。内四颗行星会紧紧挤在太阳附近——这是真实情况；
+   real    = 模拟（严格线性，1 AU 一格）。内四颗行星会紧紧挤在太阳附近——这是真实情况；
             双指放大 / 长按行星会自动变焦到合适倍率。
    compact = 紧凑视图（按 √ 压缩），内外行星都能看清，但间距比例不是严格真实的。 */
 let solarScaleMode = 'real';       // 距离：real = 1 AU 一格 / compact = √ 压缩
@@ -573,7 +573,7 @@ function startSolarCanvas(selectedName) {
       <div class="back-btn" onclick="goBack()">‹</div>
       <div class="zoom-title">
         <div class="t1">${t('太阳系 · Solar System','Solar System')}</div>
-        <div class="t2"><span class="live-dot"></span><b class="live-txt">${t('实时位置','Live positions')}</b> · ${t('真实比例 · 真实轨道','true scale · real orbits')}</div>
+        <div class="t2"><span class="live-dot"></span><b class="live-txt">${t('实时位置','Live positions')}</b> · ${t('模拟 · 真实轨道','simulation · real orbits')}</div>
       </div>
     </div>
     <div id="canvas-wrap">
@@ -773,7 +773,7 @@ function startSolarCanvas(selectedName) {
   chipsBox.innerHTML =
     '<div class="ch-row"><div class="chip" data-act="inner">' + t('内行星','Inner') + '</div>'
     + '<div class="chip" data-act="all">' + t('全览','Full') + '</div>'
-    + '<div class="chip" data-act="scale">' + t('真实比例','True') + '</div>'
+    + '<div class="chip" data-act="scale">' + t('模拟','Sim') + '</div>'
     + '<div class="chip" data-act="orbit">' + t('轨道','Orbits') + '</div></div>'
     + '<div class="ch-row"><div class="chip" data-act="size">' + t('真实大小','True size') + '</div>'
     + '<div class="chip" data-act="time">' + t('时间','Time') + '</div>'
@@ -800,7 +800,7 @@ function startSolarCanvas(selectedName) {
       else if (a === 'voyager') chipOn(el, showVoyagers);
       else if (a === 'orbit') chipOn(el, showOrbits);
       else if (a === 'names') chipOn(el, showNames);
-      else if (a === 'scale') { chipOn(el, true); el.textContent = solarScaleMode === 'real' ? t('真实比例','True') : t('压缩','Compact'); }
+      else if (a === 'scale') { chipOn(el, true); el.textContent = solarScaleMode === 'real' ? t('模拟','Sim') : t('压缩','Compact'); }
       else if (a === 'size') { chipOn(el, true); el.textContent = solarSizeMode === 'true' ? t('真实大小','True size') : t('放大显示','Enlarged'); }
       else if (a === 'time') {
         chipOn(el, true);
@@ -1182,7 +1182,7 @@ function startSolarCanvas(selectedName) {
 
     /* --- HUD ---
        顶部一行被药丸占满（窄屏时药丸宽达 240px），所以时间放到左下角，
-       和「真实比例 · 真实大小」叠成两行。 */
+       和「模拟 · 真实大小」叠成两行。 */
     ctx.font = '9px ui-monospace, Menlo, monospace';
     ctx.textAlign = 'left';
     /* 显示「本地时间」（与本机时钟一致，方便直接核对），计算本身用 UTC 儒略日 */
@@ -1199,7 +1199,7 @@ function startSolarCanvas(selectedName) {
       : (solarDayRate === 0 ? t(' · 实时',' · LIVE') : ' · ×' + solarDayRate)), 12, H - 22);
     ctx.fillStyle = 'rgba(150,190,235,0.30)';
     ctx.fillText(
-      (solarScaleMode === 'real' ? t('真实比例','TRUE SCALE') : t('压缩视图','COMPRESSED'))
+      (solarScaleMode === 'real' ? t('模拟','SIM') : t('压缩视图','COMPRESSED'))
       + ' · ' + (solarSizeMode === 'true' ? t('真实大小','TRUE SIZE') : t('放大显示','ENLARGED')),
       12, H - 9);
     ctx.textAlign = 'right';
@@ -1396,7 +1396,7 @@ function startSolarCanvas(selectedName) {
         sx: sx, sy: sy, R: R, text: lbl.toUpperCase(),
         sub: (LANG !== 'en' && R > 26) ? p.en : null,
         fs: R > 26 ? 10 : 9, sel: sel,
-        // 地球永远优先（内行星在真实比例下挤成一团时，至少保证「地球」有标签）
+        // 地球永远优先（内行星在模拟模式下挤成一团时，至少保证「地球」有标签）
         prio: (p.name === '地球' ? -1 : (R > 14 ? 0 : 2))
       });
     }

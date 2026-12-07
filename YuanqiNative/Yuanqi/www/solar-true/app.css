@@ -1,0 +1,308 @@
+/* ============================================================
+   太阳系 · 独立版 —— 壳层补充样式
+   （基础视觉全部来自源起的 style.css，这里只加菜单栏和真实比例视图的样式）
+   ============================================================ */
+
+/* ============ 底部菜单栏（双菜单切换 + 语言键）============
+   贴屏幕底边通栏：画布仍然铺到屏底（这一条是浮在画面上的），
+   所有按钮都压在下边缘上，中间一点留白都不占 */
+#tab-bar {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  height: 40px; z-index: 1200;
+  display: flex; align-items: stretch;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: rgba(7, 11, 20, .84);
+  border-top: 1px solid rgba(255, 255, 255, .11);
+  box-shadow: 0 -8px 26px rgba(0, 0, 0, .42);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  user-select: none; -webkit-user-select: none;
+}
+#tab-bar .tab {
+  flex: 1 1 0; min-width: 0;
+  display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 5px;
+  cursor: pointer;
+  color: #8fa0b8;
+  font: 600 12px/1 -apple-system, 'PingFang SC', sans-serif;
+  letter-spacing: .5px;
+  transition: background .15s, color .15s;
+}
+#tab-bar .tab.active {
+  color: #ffd48a; background: rgba(255, 190, 90, .12);
+  box-shadow: inset 0 2px 0 rgba(255, 190, 90, .85);
+}
+#tab-bar .tab:active { transform: scale(.97); }
+#tab-bar .tab-ico { font-size: 14px; }
+
+/* 语言键：贴右边缘，一个格子的宽度 */
+#lang-btn {
+  flex: 0 0 46px;
+  display: flex; align-items: center; justify-content: center;
+  color: #9fb0c6;
+  font: 700 12.5px/1 -apple-system, 'PingFang SC', sans-serif;
+  letter-spacing: .5px;
+  border-left: 1px solid rgba(255, 255, 255, .10);
+  cursor: pointer;
+}
+#lang-btn:active { color: #ffd48a; background: rgba(255, 190, 90, .16); }
+
+/* 全屏时藏起菜单栏（与源起全屏行为一致） */
+body.solar-fs-on #tab-bar { display: none !important; }
+
+/* ============ 菜单二「真实比例」：右栏隐藏，全画布显示 ============ */
+body.true-mode #element-bar { display: none !important; }
+
+/* ============ 真实比例视图 ============ */
+
+/* 顶部条：贴顶通栏（左右都压到屏幕边缘），渐变往下淡出，不切画面 */
+#tv-top {
+  position: absolute; left: 0; right: 0; top: 0; z-index: 6;
+  display: flex; align-items: flex-start;
+  padding: max(5px, env(safe-area-inset-top)) 0 14px 12px;
+  gap: 10px;
+  background: linear-gradient(to bottom, rgba(4, 7, 14, .82), rgba(4, 7, 14, .48) 62%, rgba(4, 7, 14, 0));
+  pointer-events: none;
+}
+#tv-top .tv-title { flex: 1; min-width: 0; }
+#tv-top .t1 { font-size: 17px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#tv-top .t2 { font-size: 11px; color: #8a94a8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#tv-top .t2 .live-dot {
+  display: inline-block; width: 5px; height: 5px; border-radius: 50%;
+  background: #3ddc84; margin-right: 4px; vertical-align: 1.5px;
+  animation: livePulse 1.8s ease-in-out infinite;
+}
+#tv-top .t2 .live-txt { color: #9fe8c1; font-weight: 600; }
+
+/* 右上角药丸按钮组（自转 / 轨道 / 名字 / 光速圈 / 彗星 / 移动 / 回太阳）
+   整组贴右边缘：圆角只留左侧，看起来是长在屏幕边上的 */
+#tv-chips {
+  position: absolute; right: 0; top: calc(max(5px, env(safe-area-inset-top)) + 88px); z-index: 7;
+  display: flex; flex-direction: column; gap: 5px; align-items: flex-end;
+  max-width: 100vw;
+  font: 11px/1 -apple-system, 'PingFang SC', sans-serif;
+}
+#tv-chips .ch-row {
+  display: flex; flex-wrap: wrap; justify-content: flex-end;
+  background: rgba(10, 16, 28, .78);
+  border: 1px solid rgba(255, 255, 255, .13);
+  border-right: none;
+  border-radius: 12px 0 0 12px;
+  overflow: hidden;
+}
+#tv-chips .chip {
+  padding: 6px 9px; cursor: pointer; white-space: nowrap; color: #8fa0b8;
+}
+#tv-chips .chip + .chip { border-left: 1px solid rgba(255, 255, 255, .07); }
+
+/* 「回到此刻」小圆钮：挂在药丸组正下方，紧贴右边缘。
+   平时只有 30% 不透明度（几乎看不见），手拨过球之后才亮起来。
+   没聚焦任何天体时整颗隐藏 —— 总览画面不该有个不知道干什么的圆点飘着。 */
+#tv-live {
+  position: absolute; right: 6px; z-index: 8;
+  top: calc(max(5px, env(safe-area-inset-top)) + 120px);
+  width: 30px; height: 30px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(10, 16, 28, .72);
+  border: 1px solid rgba(255, 255, 255, .14);
+  color: #93a4bc; opacity: .45;
+  transition: opacity .22s ease, color .2s, background .2s, border-color .2s, transform .12s;
+  cursor: pointer; pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none; -webkit-user-select: none;
+}
+#tv-live svg { display: block; }
+#tv-live.on {
+  opacity: 1; color: #ffd48a;
+  border-color: rgba(255, 190, 90, .46);
+  background: rgba(32, 25, 14, .88);
+  box-shadow: 0 0 12px rgba(255, 190, 90, .16);
+}
+#tv-live.off { opacity: 0; pointer-events: none; }
+#tv-live:active { transform: scale(.88); }
+
+/* 底部信息卡（选中星球后出现）：贴左右边缘与底部菜单条上沿 */
+#tv-info {
+  position: absolute; left: 0; right: 0; bottom: calc(40px + env(safe-area-inset-bottom)); z-index: 6;
+  background: rgba(10, 16, 28, .90);
+  border-top: 1px solid rgba(255, 255, 255, .13);
+  border-radius: 14px 14px 0 0;
+  padding: 11px 14px;
+  display: none;
+  box-shadow: 0 -6px 24px rgba(0, 0, 0, .5);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+}
+#tv-info.show { display: block; }
+#tv-info .ti-head {
+  display: flex; align-items: baseline; gap: 7px; margin-bottom: 4px;
+}
+#tv-info .ti-name { font-size: 15px; font-weight: 700; color: #fff; }
+#tv-info .ti-en { font-size: 10.5px; color: #8a94a8; letter-spacing: .5px; }
+#tv-info .ti-close {
+  margin-left: auto; cursor: pointer; color: #8fa0b8;
+  width: 22px; height: 22px; border-radius: 50%;
+  background: rgba(255, 255, 255, .08);
+  display: flex; align-items: center; justify-content: center; font-size: 11px;
+  flex-shrink: 0;
+}
+#tv-info .ti-row {
+  display: flex; flex-wrap: wrap; gap: 3px 14px;
+  font-size: 11px; color: #b9c4d6; line-height: 1.7;
+}
+#tv-info .ti-row b { color: #ffd48a; font-weight: 600; }
+#tv-info .ti-fact { margin-top: 5px; font-size: 11px; color: #93a0b5; line-height: 1.65; }
+/* 行星卡里的卫星快捷入口 */
+#tv-info .ti-moons {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 5px;
+  margin-top: 7px; padding-top: 7px;
+  border-top: 1px solid rgba(255, 255, 255, .08);
+}
+#tv-info .ti-mlabel { font-size: 10px; color: #6f7c92; letter-spacing: .5px; margin-right: 2px; }
+#tv-info .ti-moon {
+  font-size: 10.5px; color: #a8c6e8; cursor: pointer;
+  padding: 2px 8px; border-radius: 9px;
+  background: rgba(120, 180, 255, .10);
+  border: 1px solid rgba(120, 180, 255, .22);
+  white-space: nowrap;
+}
+#tv-info .ti-moon:active { background: rgba(120, 180, 255, .28); }
+
+/* 首次进入的说明浮层 */
+#tv-intro {
+  position: absolute; inset: 0; z-index: 30;
+  display: none; align-items: center; justify-content: center;
+  background: rgba(2, 4, 10, .78);
+  backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px);
+  padding: 26px;
+}
+#tv-intro.show { display: flex; }
+#tv-intro .intro-card {
+  max-width: 340px;
+  background: #101728;
+  border: 1px solid rgba(126, 200, 255, .22);
+  border-radius: 15px;
+  padding: 20px 18px 16px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .6);
+  text-align: center;
+}
+#tv-intro .ic-title { font-size: 18px; font-weight: 700; margin-bottom: 10px; }
+#tv-intro .ic-body { font-size: 12.5px; color: #aeb9cc; line-height: 1.9; text-align: left; }
+#tv-intro .ic-body b { color: #ffd48a; }
+#tv-intro .ic-btn {
+  margin-top: 14px; padding: 10px 0;
+  border-radius: 10px; cursor: pointer;
+  background: rgba(255, 190, 90, .16);
+  border: 1px solid rgba(255, 190, 90, .4);
+  color: #ffd48a; font: 600 13px/1 -apple-system, 'PingFang SC', sans-serif;
+  text-align: center;
+}
+#tv-intro .ic-btn:active { transform: scale(.97); }
+
+/* 真实比例视图的全屏按钮：挂在顶部条右端，贴着屏幕上边缘与右边缘 */
+#tv-fs {
+  flex: none; align-self: flex-start;
+  padding: 6px 10px; border-radius: 12px 0 0 12px; cursor: pointer;
+  background: rgba(10, 16, 28, .78); border: 1px solid rgba(255, 255, 255, .13);
+  border-right: none;
+  color: #8fa0b8; font: 11px/1 -apple-system, 'PingFang SC', sans-serif;
+  white-space: nowrap; user-select: none; -webkit-user-select: none;
+  pointer-events: auto;
+}
+#tv-fs:active { color: #ffd48a; background: rgba(255, 190, 90, .16); border-color: rgba(255, 190, 90, .4); }
+
+/* 全屏（胶囊已隐藏）时信息卡直接贴到屏幕底边 */
+body.solar-fs-on #tv-info { bottom: 0; }
+
+/* 真实比例视图全屏时只藏标题：全屏键本身就在这条顶栏里，不能一起藏掉。
+   全屏后画布是 fixed + z-index 900，这条顶栏必须抬到它上面，否则按钮被画布盖住点不到 */
+body.solar-fs-on #tv-top {
+  z-index: 950;
+  background: none;
+  justify-content: flex-end;
+}
+/* 全屏时标题和搜索框都藏起来了，顶上那片是空的 —— 药丸按钮组索性提到顶部一行，
+   紧挨着右边的「退出全屏」。竖排的列向改回横排，圆角也补回四角（不再假装长在屏幕边上）。 */
+body.solar-fs-on #tv-chips {
+  top: max(5px, env(safe-area-inset-top));
+  right: 50px;
+  flex-direction: row;
+  gap: 0;
+  align-items: flex-start;
+  justify-content: flex-end;
+  max-width: calc(100vw - 56px);
+}
+body.solar-fs-on #tv-chips .ch-row {
+  flex-wrap: nowrap;
+  border-right: 1px solid rgba(255, 255, 255, .13);
+  border-radius: 12px;
+  max-width: 100%;
+}
+/* 提上去以后只剩一行可用，八个药丸必须挤进 380px：内边距收一档，
+   再禁止换行 —— 宁可窄一点也不许掉一行到下面 */
+body.solar-fs-on #tv-chips .chip { padding: 5px 8px; }
+/* 全屏时药丸横在顶上，圆钮就跟到它下面，仍然贴右边缘 */
+body.solar-fs-on #tv-live {
+  top: calc(max(5px, env(safe-area-inset-top)) + 34px);
+  right: 6px;
+}
+body.solar-fs-on #tv-top .tv-title { display: none; }
+
+/* 经典版总览的 ‹ 返回键：独立版没有上级页面，隐藏（星球详情页的返回键不受影响） */
+#zoom-view:has(#canvas-wrap) .zoom-top .back-btn { display: none; }
+
+/* 行星卡里的「看整圈轨道」按钮 */
+#tv-info .ti-moon.ti-sys {
+  color: #ffd48a;
+  background: rgba(255, 190, 90, .13);
+  border-color: rgba(255, 190, 90, .30);
+  margin-left: auto;
+}
+
+/* ============ 搜索框（真实比例视图左上）============
+   贴在标题下面、屏幕左边缘；右侧药丸让开这一行，两者不打架 */
+#tv-search {
+  position: absolute; left: 10px; top: calc(max(5px, env(safe-area-inset-top)) + 46px);
+  width: min(48%, 214px); z-index: 8;
+  font: 11px/1 -apple-system, 'PingFang SC', sans-serif;
+}
+#tv-search .q-ico {
+  position: absolute; left: 9px; top: 6px;
+  font-size: 13px; color: #7f8ea6; pointer-events: none;
+}
+#tv-q {
+  width: 100%; box-sizing: border-box;
+  padding: 7px 10px 7px 25px;
+  border-radius: 12px;
+  background: rgba(10, 16, 28, .78);
+  border: 1px solid rgba(255, 255, 255, .13);
+  color: #dce7f5; font-size: 11.5px; outline: none;
+  -webkit-appearance: none; appearance: none;
+  transition: border-color .15s, background .15s;
+}
+#tv-q::placeholder { color: #6d7c92; }
+#tv-q:focus { border-color: rgba(120, 180, 255, .45); background: rgba(12, 20, 34, .94); }
+#tv-qlist {
+  display: none; margin-top: 5px;
+  background: rgba(10, 16, 28, .95);
+  border: 1px solid rgba(255, 255, 255, .13);
+  border-radius: 12px; overflow: hidden auto;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, .5);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  max-height: 46vh;
+}
+#tv-qlist.show { display: block; }
+#tv-qlist .q-item {
+  display: flex; align-items: center; gap: 6px;
+  padding: 8px 10px; cursor: pointer; color: #dbe6f4; font-size: 12px;
+}
+#tv-qlist .q-item + .q-item { border-top: 1px solid rgba(255, 255, 255, .06); }
+#tv-qlist .q-item:active { background: rgba(120, 180, 255, .16); }
+#tv-qlist .q-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+#tv-qlist b { font-weight: 600; }
+#tv-qlist em { margin-left: auto; font-style: normal; font-size: 9.5px; color: #7d8ba1; white-space: nowrap; }
+#tv-qlist .q-none { padding: 9px 10px; font-size: 11px; color: #7d8ba1; }
+
+/* 数据不全的卫星：卡片底部那句说明用暖色，别和普通资料混在一起 */
+#tv-info .ti-fact.ti-warn { color: #e9b878; }
+
+/* 全屏（横屏）时顶部只留全屏键，搜索框收起来 */
+body.solar-fs-on #tv-search { display: none; }
+
