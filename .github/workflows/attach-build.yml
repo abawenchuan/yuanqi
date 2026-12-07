@@ -1,0 +1,38 @@
+name: 源起 · 挂测试组
+
+# 只做一件事：把已经上传到 TestFlight 的某个 build 挂进内部测试组。
+# 用于「上传成功但挂组那步因苹果处理慢/偶发 422 失败」的补救，
+# 不用重新编译、不用重新上传 IPA。等苹果处理完，随时可重跑。
+
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: "CFBundleVersion（CI 的 run_number）"
+        required: true
+        default: "4"
+
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 准备 App Store Connect API Key
+        env:
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          KEY_P8_B64: ${{ secrets.ASC_KEY_P8_B64 }}
+        run: |
+          mkdir -p ~/private_keys
+          echo "$KEY_P8_B64" | base64 --decode > ~/private_keys/AuthKey_${KEY_ID}.p8
+          chmod 600 ~/private_keys/AuthKey_${KEY_ID}.p8
+
+      - name: 挂到内部测试组
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          export ASC_KEY_PATH="$HOME/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+          python3 -m venv /tmp/asc-venv
+          /tmp/asc-venv/bin/pip install --quiet pyjwt cryptography
+          /tmp/asc-venv/bin/python ci/attach_build.py --build "${{ inputs.build }}" --wait 600
