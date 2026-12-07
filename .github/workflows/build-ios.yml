@@ -133,17 +133,35 @@ jobs:
           IOS_BUNDLE_ID: ${{ secrets.IOS_BUNDLE_ID }}
           IOS_P12_PWD: ${{ secrets.IOS_P12_PWD }}
         run: |
-          set -o pipefail
+          set +e
           echo "开始云打包（含 iPhone + iPad）..."
-          cli pack \
-            --project ios-hbuilderx \
-            --platform ios \
-            --safemode false \
-            --ios.bundle "$IOS_BUNDLE_ID" \
-            --ios.supporteddevice iPhone,iPad \
-            --ios.profile "$CERT_DIR/profile.mobileprovision" \
-            --ios.certfile "$CERT_DIR/cert.p12" \
-            --ios.certpassword "$IOS_P12_PWD" 2>&1 | tee pack.log
+          # DCloud 云端首次打包会异步准备依赖插件，客户端会先收到
+          # "Downloading dependent plugins, please try again later."，需要重试。
+          for attempt in $(seq 1 8); do
+            echo "=== 打包尝试 $attempt/8 ==="
+            cli pack \
+              --project ios-hbuilderx \
+              --platform ios \
+              --safemode false \
+              --ios.bundle "$IOS_BUNDLE_ID" \
+              --ios.supporteddevice iPhone,iPad \
+              --ios.profile "$CERT_DIR/profile.mobileprovision" \
+              --ios.certfile "$CERT_DIR/cert.p12" \
+              --ios.certpassword "$IOS_P12_PWD" 2>&1 | tee "pack-$attempt.log"
+            rc=${PIPESTATUS[0]}
+            cp "pack-$attempt.log" pack.log
+            if grep -qiE 'Downloading dependent plugins|please try again later' "pack-$attempt.log"; then
+              echo "依赖插件尚未就绪，等待 45 秒后重试..."
+              sleep 45
+              continue
+            fi
+            if [ "$rc" -eq 0 ]; then
+              echo "✓ 打包请求已提交"; break
+            fi
+            echo "打包返回 $rc，等待 30 秒后重试..."
+            sleep 30
+          done
+          set -e
 
           echo "=== 从日志提取 IPA 下载链接（云打包异步，最多等 15 分钟）==="
           DL_URL=""
