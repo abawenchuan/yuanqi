@@ -25,7 +25,7 @@ final class IAPManager {
                         "productid": p.id,
                         "productIdentifier": p.id,
                         "localizedPrice": p.displayPrice,
-                        "price": NSNumber(value: p.price.doubleValue)
+                        "price": NSDecimalNumber(decimal: p.price)
                     ]
                 }
                 DispatchQueue.main.async { completion(arr) }
@@ -51,10 +51,11 @@ final class IAPManager {
                 let result = try await p.purchase()
                 switch result {
                 case .success(let verification):
+                    // JWS 收据挂在 verification 上，不是 transaction 上
+                    let token = verification.jwsRepresentation
                     switch verification {
                     case .verified(let transaction):
                         // JWS 收据作为 token，服务端 /billing/apple 验单
-                        let token = transaction.jwsRepresentation ?? ""
                         await transaction.finish()
                         DispatchQueue.main.async { completion(.success(token)) }
                     case .unverified(_, let error):
@@ -82,7 +83,7 @@ final class IAPManager {
                    productIDs.contains(transaction.productID) {
                     items.append([
                         "productid": transaction.productID,
-                        "transactionReceipt": transaction.jwsRepresentation ?? "",
+                        "transactionReceipt": result.jwsRepresentation,
                         "products": [transaction.productID]
                     ])
                 }

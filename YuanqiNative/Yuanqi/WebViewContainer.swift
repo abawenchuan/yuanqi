@@ -31,8 +31,8 @@ struct WebViewContainer: UIViewRepresentable {
 
         context.coordinator.webView = webView
 
-        if let root = Bundle.main.url(forResource: "www", withExtension: nil),
-           let index = root.appendingPathComponent("index.html") {
+        if let root = Bundle.main.url(forResource: "www", withExtension: nil) {
+            let index = root.appendingPathComponent("index.html")
             webView.loadFileURL(index, allowingReadAccessTo: root)
         }
         return webView
