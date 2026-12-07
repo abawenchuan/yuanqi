@@ -14,6 +14,10 @@ targets:
       - path: Yuanqi
         excludes:
           - "Info.plist"
+          # www 由下方 folder reference 单独处理；若这里递归扫描，
+          # 子目录（如 solar-true/）里的同名文件会被扁平化拷到 bundle 根目录，
+          # 与主目录的 index.html/solar.js 等冲突，导致 Multiple commands produce。
+          - "www"
       # www 作为 folder reference 整目录拷进 bundle，保证相对路径脚本能加载
       - path: Yuanqi/www
         type: folder
