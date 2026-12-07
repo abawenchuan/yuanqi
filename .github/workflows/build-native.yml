@@ -111,6 +111,20 @@ jobs:
         run: |
           xcodegen generate
 
+      - name: 统一 build 号为 run 号
+        working-directory: YuanqiNative
+        run: |
+          # xcodegen 会把 project.yml 里写死的 CURRENT_PROJECT_VERSION 固化进工程，
+          # 命令行参数覆盖不掉。这里直接改生成的 project.pbxproj，
+          # 保证归档/导出/挂组三处的 CFBundleVersion 都是本次 run 号。
+          BUILD_NUM="${{ github.run_number }}"
+          echo "设置 CFBundleVersion = $BUILD_NUM"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUM" Yuanqi/Info.plist 2>/dev/null || true
+          # 关键：改工程里固化的 CURRENT_PROJECT_VERSION（Info.plist 用的是 $(...) 占位符）
+          sed -i '' "s/CURRENT_PROJECT_VERSION = [^;]*/CURRENT_PROJECT_VERSION = $BUILD_NUM/g" \
+            Yuanqi.xcodeproj/project.pbxproj
+          grep 'CURRENT_PROJECT_VERSION' Yuanqi.xcodeproj/project.pbxproj | head -3
+
       - name: 归档（手动分发签名）
         working-directory: YuanqiNative
         env:
@@ -212,7 +226,7 @@ jobs:
           python3 -m venv /tmp/asc-venv
           /tmp/asc-venv/bin/pip install --quiet pyjwt cryptography
           BUILD="${{ github.run_number }}"
-          /tmp/asc-venv/bin/python ../ci/attach_build.py --build "$BUILD" 2>&1 || \
+          /tmp/asc-venv/bin/python ../ci/attach_build.py --build "$BUILD" --wait 240 2>&1 || \
             echo "挂组失败（不影响上传），可用 attach-build workflow 补救"
 
       - name: 提示如何上传

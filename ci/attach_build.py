@@ -66,7 +66,7 @@ def call(path, method="GET", body=None, retries=3):
                 "Authorization": "Bearer " + _token,
                 "Accept": "application/json",
                 "Content-Type": "application/json",
-                "User-Agent": "tianya-ci",
+                "User-Agent": "yuanqi-ci",
             },
         )
         try:
