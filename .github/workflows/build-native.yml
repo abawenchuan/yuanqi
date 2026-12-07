@@ -207,12 +207,19 @@ jobs:
         run: |
           IPA=$(ls build/export/*.ipa | head -1)
           echo "上传 $IPA"
+          # altool 即使实际失败也可能返回 0，必须抓日志关键字复核
+          set -o pipefail
           xcrun altool --upload-app \
             -f "$IPA" \
             -t ios \
             --apiKey "$KEY_ID" \
             --apiIssuer "$ISSUER_ID" \
-            --verbose
+            --verbose 2>&1 | tee upload.log
+          if grep -qE 'UPLOAD FAILED|Validation failed|Failed to upload' upload.log; then
+            echo "::error::TestFlight 上传失败，见上方校验错误"
+            exit 1
+          fi
+          echo "✓ TestFlight 上传成功"
 
       - name: 挂到内部测试组
         if: env.HAS_ASC == '1'
