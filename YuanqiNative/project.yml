@@ -1,0 +1,45 @@
+name: Yuanqi
+options:
+  bundleIdPrefix: com.jianwu
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: false
+
+targets:
+  Yuanqi:
+    type: application
+    platform: iOS
+    sources:
+      - path: Yuanqi
+        excludes:
+          - "Info.plist"
+      # www 作为 folder reference 整目录拷进 bundle，保证相对路径脚本能加载
+      - path: Yuanqi/www
+        type: folder
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.jianwu.yuanqi
+        PRODUCT_NAME: Yuanqi
+        MARKETING_VERSION: "3.4.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.10"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_FILE: Yuanqi/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_STYLE: Manual
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+      configs:
+        Release:
+          CODE_SIGN_IDENTITY: "iPhone Distribution: jianwu Wang (LMXVAKSC5D)"
+
+schemes:
+  Yuanqi:
+    build:
+      targets:
+        Yuanqi: all
+    run:
+      config: Debug
+    archive:
+      config: Release

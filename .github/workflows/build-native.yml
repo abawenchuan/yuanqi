@@ -1,0 +1,221 @@
+# ============================================================
+# 源起 · iOS 原生套壳打包上传（走 xcodebuild，不碰 DCloud）
+# ------------------------------------------------------------
+# 从天涯咫尺（tianya-ios）验证过的链路移植而来：
+#   macos-15-intel + Xcode 26 + 手动签名 + App Store Connect API Key
+# 差别只在 bundle id / 证书 / 描述文件换成源起自己的。
+#
+# 触发：Actions → 「源起 · iOS 原生打包」→ Run workflow
+# 产物：签名 IPA 上传 TestFlight 内部测试组，同时留 Artifact。
+# ============================================================
+name: 源起 · iOS 原生打包
+
+on:
+  workflow_dispatch:
+    inputs:
+      changelog:
+        description: "TestFlight 更新说明"
+        required: false
+        default: "源起 3.4.0 原生版"
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+
+    steps:
+      - name: 取出代码
+        uses: actions/checkout@v4
+
+      - name: 选最新 Xcode
+        run: |
+          set -e
+          ls -d /Applications/Xcode*.app || true
+          BEST=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
+          sudo xcode-select -s "$BEST/Contents/Developer"
+          echo "用的 Xcode: $BEST"
+          xcodebuild -version
+          SDK=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "iphoneos SDK = $SDK"
+          MAJOR=${SDK%%.*}
+          if [ "$MAJOR" -lt 26 ]; then
+            echo "::error::iOS SDK 是 $SDK，苹果要求 26 以上"
+            exit 1
+          fi
+
+      - name: 检查签名密钥齐不齐
+        env:
+          P12: ${{ secrets.IOS_P12_B64 }}
+          PROF: ${{ secrets.IOS_PROV_B64 }}
+        run: |
+          miss=""
+          [ -z "$P12" ]    && miss="$miss IOS_P12_B64"
+          [ -z "$PROF" ]   && miss="$miss IOS_PROV_B64"
+          if [ -n "$miss" ]; then
+            echo "::error::缺少 Secrets:$miss"
+            exit 1
+          fi
+          echo "签名密钥齐全"
+          if [ -n "${{ secrets.ASC_KEY_P8_B64 }}" ] && [ -n "${{ secrets.ASC_KEY_ID }}" ]; then
+            echo "HAS_ASC=1" >> "$GITHUB_ENV"
+            echo "上传密钥也齐全，将上传 TestFlight"
+          else
+            echo "上传密钥未配置，只产出 IPA（可手动传 TestFlight）"
+          fi
+
+      - name: 准备 App Store Connect API Key
+        if: env.HAS_ASC == '1'
+        env:
+          KEY_P8_B64: ${{ secrets.ASC_KEY_P8_B64 }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+        run: |
+          mkdir -p ~/private_keys
+          echo "$KEY_P8_B64" | base64 --decode > ~/private_keys/AuthKey_${KEY_ID}.p8
+          chmod 600 ~/private_keys/AuthKey_${KEY_ID}.p8
+
+      - name: 导入分发证书与描述文件
+        env:
+          P12_B64: ${{ secrets.IOS_P12_B64 }}
+          P12_PWD: ${{ secrets.IOS_P12_PWD }}
+          PROFILE_B64: ${{ secrets.IOS_PROV_B64 }}
+        run: |
+          set -euo pipefail
+          KC="$RUNNER_TEMP/yuanqi.keychain-db"
+          security create-keychain -p "$P12_PWD" "$KC"
+          security set-keychain-settings -lut 21600 "$KC"
+          security unlock-keychain -p "$P12_PWD" "$KC"
+
+          echo "$P12_B64" | base64 --decode > "$RUNNER_TEMP/dist.p12"
+          security import "$RUNNER_TEMP/dist.p12" -k "$KC" -P "$P12_PWD" \
+            -T /usr/bin/codesign -T /usr/bin/security -T /usr/bin/productbuild
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$P12_PWD" "$KC" >/dev/null
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+
+          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
+          echo "$PROFILE_B64" | base64 --decode > "$RUNNER_TEMP/yuanqi.mobileprovision"
+          security cms -D -i "$RUNNER_TEMP/yuanqi.mobileprovision" > "$RUNNER_TEMP/profile.plist"
+          UUID=$(/usr/libexec/PlistBuddy -c "Print :UUID" "$RUNNER_TEMP/profile.plist")
+          PNAME=$(/usr/libexec/PlistBuddy -c "Print :Name" "$RUNNER_TEMP/profile.plist")
+          echo "描述文件: $PNAME  UUID: $UUID"
+          cp "$RUNNER_TEMP/yuanqi.mobileprovision" \
+             ~/Library/MobileDevice/Provisioning\ Profiles/"$UUID".mobileprovision
+
+          echo "--- 可用签名身份 ---"
+          security find-identity -v -p codesigning "$KC"
+
+      - name: 装 XcodeGen
+        run: brew install xcodegen
+
+      - name: 生成工程
+        working-directory: YuanqiNative
+        run: |
+          xcodegen generate
+
+      - name: 归档（手动分发签名）
+        working-directory: YuanqiNative
+        env:
+          TEAM_ID: LMXVAKSC5D
+          PROFILE: yuanqi-appstore
+        run: |
+          set -o pipefail
+          BUILD_NUM="${{ github.run_number }}"
+          xcodebuild archive \
+            -project Yuanqi.xcodeproj \
+            -scheme Yuanqi \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/Yuanqi.xcarchive \
+            DEVELOPMENT_TEAM="$TEAM_ID" \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="iPhone Distribution: jianwu Wang (LMXVAKSC5D)" \
+            PROVISIONING_PROFILE_SPECIFIER="$PROFILE" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUM" \
+            2>&1 | tee build-archive.log
+
+      - name: 编译报错吐出来
+        if: failure()
+        working-directory: YuanqiNative
+        run: |
+          if [ -f build-archive.log ]; then
+            grep -n "error:" build-archive.log | head -40 | while IFS= read -r l; do
+              echo "::error::$l"
+            done
+          fi
+
+      - name: 导出 App Store 包
+        working-directory: YuanqiNative
+        env:
+          TEAM_ID: LMXVAKSC5D
+          PROFILE: yuanqi-appstore
+        run: |
+          set -o pipefail
+          cat > ExportOptions.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+            <key>uploadSymbols</key><true/>
+            <key>destination</key><string>export</string>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>com.jianwu.yuanqi</key><string>$PROFILE</string>
+            </dict>
+          </dict>
+          </plist>
+          PLIST
+
+          xcodebuild -exportArchive \
+            -archivePath build/Yuanqi.xcarchive \
+            -exportPath build/export \
+            -exportOptionsPlist ExportOptions.plist \
+            2>&1 | tee build-export.log
+
+          ls -lh build/export
+
+      - name: 上传 IPA 产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: yuanqi-native-ipa
+          path: YuanqiNative/build/export/*.ipa
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: 上传到 TestFlight
+        if: env.HAS_ASC == '1'
+        working-directory: YuanqiNative
+        env:
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          CHANGELOG: ${{ inputs.changelog }}
+        run: |
+          IPA=$(ls build/export/*.ipa | head -1)
+          echo "上传 $IPA"
+          xcrun altool --upload-app \
+            -f "$IPA" \
+            -t ios \
+            --apiKey "$KEY_ID" \
+            --apiIssuer "$ISSUER_ID" \
+            --verbose
+
+      - name: 挂到内部测试组
+        if: env.HAS_ASC == '1'
+        continue-on-error: true
+        working-directory: YuanqiNative
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          export ASC_KEY_PATH="$HOME/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+          python3 -m venv /tmp/asc-venv
+          /tmp/asc-venv/bin/pip install --quiet pyjwt cryptography
+          BUILD="${{ github.run_number }}"
+          /tmp/asc-venv/bin/python ../ci/attach_build.py --build "$BUILD" 2>&1 || \
+            echo "挂组失败（不影响上传），可用 attach-build workflow 补救"
+
+      - name: 提示如何上传
+        if: env.HAS_ASC != '1'
+        run: |
+          echo "::notice::IPA 已生成在 Artifact。要自动上传 TestFlight，请在仓库 Secrets 补 4 项：ASC_KEY_ID / ASC_ISSUER_ID / ASC_KEY_P8_B64 / APPLE_TEAM_ID（与天涯咫尺同账号，可复用那套值）。"
