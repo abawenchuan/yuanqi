@@ -1664,7 +1664,6 @@ function startSolarCanvas(selectedName) {
     + '<div class="chip" data-act="orbit">' + t('轨道','Orbits') + '</div></div>'
     + '<div class="ch-row"><div class="chip" data-act="size">' + t('真实大小','True size') + '</div>'
     + '<div class="chip" data-act="time">' + t('时间','Time') + '</div>'
-    + '<div class="chip" data-act="cloud">' + t('云图','Clouds') + '</div>'
     + '<div class="chip" data-act="comet">' + t('彗星','Comets') + '</div>'
     + '<div class="chip" data-act="voyager">' + t('旅行者','Voyagers') + '</div>'
     + '<div class="chip" data-act="names">' + t('名字','Names') + '</div></div>';

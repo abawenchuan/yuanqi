@@ -895,7 +895,6 @@ function openTrueView() {
           <div class="chip" data-act="names">${t('名字', 'Names')}</div>
           <div class="chip" data-act="light">${t('光速圈', 'Light')}</div>
           <div class="chip" data-act="comet">${t('彗星', 'Comets')}</div>
-          <div class="chip" data-act="cloud">${t('云图', 'Clouds')}</div>
           <div class="chip" data-act="time">${t('实时', 'Live')}</div>
           <div class="chip" data-act="move">${t('移动', 'Pan')}</div>
           <div class="chip" data-act="home">${t('回太阳', 'Sun')}</div>
@@ -2483,22 +2482,22 @@ function openTrueView() {
       liveBtn.classList.toggle('off', !focusName);
     }
 
-    /* --- 轨道线 --- */
+    /* --- 轨道线：拆成小段，与天体一起按深度排序，近端才能盖住星球 --- */
+    const orbitSegs = [];
     if (showOrbits) {
       const orbits = tvGetOrbits();
       PLANETS.forEach((p, i) => {
         const pts = orbits[i];
-        ctx.beginPath();
-        let started = false;
-        for (let k = 0; k < pts.length; k++) {
-          const q = tvProj(pts[k].x, pts[k].y, pts[k].z);
-          if (!q) { started = false; continue; }
-          if (!started) { ctx.moveTo(q.sx, q.sy); started = true; }
-          else ctx.lineTo(q.sx, q.sy);
+        const sel = focusName === p.name;
+        const lw = sel ? 1.3 : 0.8;
+        const col = sel ? 'rgba(236,226,196,0.8)' : 'rgba(206,198,176,0.24)';
+        for (let k = 1; k < pts.length; k++) {
+          const qa = tvProj(pts[k-1].x, pts[k-1].y, pts[k-1].z);
+          const qb = tvProj(pts[k].x, pts[k].y, pts[k].z);
+          if (!qa || !qb) continue;
+          orbitSegs.push({ x1:qa.sx, y1:qa.sy, x2:qb.sx, y2:qb.sy,
+            z:(qa.z+qb.z)/2, w:lw, c:col });
         }
-        ctx.lineWidth = focusName === p.name ? 1.3 : 0.8;
-        ctx.strokeStyle = focusName === p.name ? 'rgba(236,226,196,0.8)' : 'rgba(206,198,176,0.24)';
-        ctx.stroke();
       });
 
       /* 卫星轨道：只在镜头贴近母行星时画（远景下它们全叠成一个点，画了只是噪点） */
@@ -2513,39 +2512,35 @@ function openTrueView() {
         ms.forEach(m => {
           const aKm = m.ar * TV_R[p.name];
           const sel = focusName === m.n;
-          ctx.beginPath();
-          let started = false;
+          const lw = sel ? 1.1 : 0.7;
+          const col = sel ? 'rgba(170,220,255,0.70)' : 'rgba(168,198,235,0.115)';
+          let prev = null;
           for (let k = 0; k <= 48; k++) {
             const ang = k / 48 * TV_TAU;
             const r = aKm * (1 - (m.e2 || 0) * (m.e2 || 0)) / (1 + (m.e2 || 0) * Math.cos(ang - (m.w || 0) * TV_DEG));
             const zo = -Math.sin(ang) * r;
             const q = tvProj(pw.x + Math.cos(ang) * r, pw.y - zo * si, pw.z + zo * ci);
-            if (!q) { started = false; continue; }
-            if (!started) { ctx.moveTo(q.sx, q.sy); started = true; }
-            else ctx.lineTo(q.sx, q.sy);
+            if (q && prev) orbitSegs.push({ x1:prev.sx, y1:prev.sy, x2:q.sx, y2:q.sy,
+              z:(prev.z+q.z)/2, w:lw, c:col });
+            prev = q;
           }
-          ctx.lineWidth = sel ? 1.1 : 0.7;
-          ctx.strokeStyle = sel ? 'rgba(170,220,255,0.70)' : 'rgba(168,198,235,0.115)';
-          ctx.stroke();
         });
       });
 
-      /* 彗星轨道：又扁又斜的长椭圆，和行星的黄道圆盘交叉——这是真实比例下最显眼的东西 */
+      /* 彗星轨道：又扁又斜的长椭圆，和行星的黄道圆盘交叉 */
       if (showComets) {
         tvCometArcs().forEach(a => {
           const sel = focusName === a.cm.n;
-          ctx.lineWidth = sel ? 1.2 : 0.75;
-          ctx.strokeStyle = sel ? 'rgba(175,225,255,0.78)' : 'rgba(150,200,250,0.155)';
+          const lw = sel ? 1.2 : 0.75;
+          const col = sel ? 'rgba(175,225,255,0.78)' : 'rgba(150,200,250,0.155)';
           a.segs.forEach(pts => {
-            ctx.beginPath();
-            let started = false;
+            let prev = null;
             for (let k = 0; k < pts.length; k++) {
               const q = tvProj(pts[k].x, pts[k].y, pts[k].z);
-              if (!q) { started = false; continue; }
-              if (!started) { ctx.moveTo(q.sx, q.sy); started = true; }
-              else ctx.lineTo(q.sx, q.sy);
+              if (q && prev) orbitSegs.push({ x1:prev.sx, y1:prev.sy, x2:q.sx, y2:q.sy,
+                z:(prev.z+q.z)/2, w:lw, c:col });
+              prev = q;
             }
-            ctx.stroke();
           });
         });
       }
@@ -2589,6 +2584,8 @@ function openTrueView() {
         wx: o.wx, wy: o.wy, wz: o.wz, z: q.z, type: 'moon', color: o.m.c
       });
     });
+    /* 轨道段也参与深度排序：近端盖住星球，远端被星球盖住 */
+    orbitSegs.forEach(seg => list.push({ type:'orbitSeg', z:seg.z, seg:seg }));
     list.sort((a, b) => b.z - a.z);      // 远 → 近
 
     /* 彗星：彗核永远不足 1 像素，所以只按「彗发亮斑」投放，屏幕外的直接跳过 */
@@ -2609,6 +2606,12 @@ function openTrueView() {
     /* --- 逐个绘制 --- */
     let ghostNow = false;
     list.forEach(bd => {
+      if (bd.type === 'orbitSeg') {
+        const sg = bd.seg;
+        ctx.beginPath(); ctx.moveTo(sg.x1, sg.y1); ctx.lineTo(sg.x2, sg.y2);
+        ctx.lineWidth = sg.w; ctx.strokeStyle = sg.c; ctx.stroke();
+        return;
+      }
       const p = bd.p;
       const sel = focusName === bd.name;
       const look = bd.type === 'sun' ? null

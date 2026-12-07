@@ -306,3 +306,32 @@ body.solar-fs-on #tv-top .tv-title { display: none; }
 /* 全屏（横屏）时顶部只留全屏键，搜索框收起来 */
 body.solar-fs-on #tv-search { display: none; }
 
+
+
+/* ============================================================
+   源起 App 整合补丁：状态栏避让 + 横屏 / iPad 适配
+   ============================================================ */
+/* 状态栏常驻：所有贴顶元素留出安全区，避免和状态栏图标重叠 */
+#tv-top { padding-top: max(8px, env(safe-area-inset-top)) !important; }
+#tv-chips { top: calc(max(5px, env(safe-area-inset-top)) + 88px) !important; }
+#tv-live { top: calc(max(5px, env(safe-area-inset-top)) + 120px) !important; }
+
+/* 横屏 / iPad：画布用动态视口高度， toolbar 更紧凑，避免上下挤爆 */
+@media (orientation: landscape) {
+  #tv-chips { top: calc(max(4px, env(safe-area-inset-top)) + 56px) !important; }
+  #tv-live  { top: calc(max(4px, env(safe-area-inset-top)) + 88px) !important; }
+  #tv-top .t1 { font-size: 15px; }
+  #tv-top .t2 { font-size: 10px; }
+  #tab-bar { height: 36px; }
+  #tv-info { bottom: calc(36px + env(safe-area-inset-bottom)); }
+}
+/* iPad 大屏：整体放大一圈，字别太小 */
+@media (min-width: 768px) {
+  #tv-top .t1 { font-size: 19px; }
+  #tv-top .t2 { font-size: 12px; }
+  #tv-chips { font-size: 12px; }
+  #tv-chips .chip { padding: 8px 12px; }
+  #tab-bar { height: 44px; }
+  #tab-bar .tab { font-size: 13px; }
+  #tv-info { bottom: calc(44px + env(safe-area-inset-bottom)); }
+}

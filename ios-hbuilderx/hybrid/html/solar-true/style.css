@@ -983,7 +983,7 @@ body.lang-en .mol-cat { font-size:9px; letter-spacing:.4px; }
 }
 #solar-fs:active { color:#ffd48a; background:rgba(255,190,90,.16); border-color:rgba(255,190,90,.4); }
 #canvas-wrap.solar-fs {
-  position:fixed; left:0; top:0; width:100vw; height:100vh;
+  position:fixed; left:0; top:0; width:100vw; height:100dvh;
   z-index:900; background:#04070e; flex:none;
 }
 body.solar-fs-on .zoom-top,
