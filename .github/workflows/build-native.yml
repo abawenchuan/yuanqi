@@ -215,8 +215,11 @@ jobs:
             --apiKey "$KEY_ID" \
             --apiIssuer "$ISSUER_ID" \
             --verbose 2>&1 | tee upload.log
-          if grep -qE 'UPLOAD FAILED|Validation failed|Failed to upload' upload.log; then
-            echo "::error::TestFlight 上传失败，见上方校验错误"
+          # altool 遇到 ASC 500 时也可能返回 0 并走到这里，
+          # 必须认苹果日志里的 Upload succeeded 才算真成功（白名单，不靠错误关键字）
+          if ! grep -q 'Upload succeeded' upload.log; then
+            echo "::error::TestFlight 上传失败（日志中无 Upload succeeded），见上方校验错误"
+            grep -nE 'ERROR:|Error Code:|UPLOAD FAILED|Validation failed|Failed to upload' upload.log | head -20 || true
             exit 1
           fi
           echo "✓ TestFlight 上传成功"
@@ -234,7 +237,7 @@ jobs:
           /tmp/asc-venv/bin/pip install --quiet pyjwt cryptography
           BUILD="${{ github.run_number }}"
           /tmp/asc-venv/bin/python ../ci/attach_build.py --build "$BUILD" --wait 240 2>&1 || \
-            echo "挂组失败（不影响上传），可用 attach-build workflow 补救"
+            echo "::warning::挂组失败，TestFlight 不会给测试员发邮件，可用 attach-build workflow 补救"
 
       - name: 提示如何上传
         if: env.HAS_ASC != '1'
