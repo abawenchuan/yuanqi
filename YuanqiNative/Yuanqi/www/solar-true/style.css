@@ -62,15 +62,24 @@ html, body {
 .ab-foot { margin-top:11px; font-size:10.5px; color:#6f7c92; line-height:1.6; }
 
 /* 桌面浏览器（网页版）：与「源起」同一套手机画幅 —— 460px 宽、铺满窗口高，
-   屏幕又窄又长（21:9 的横屏窗口也不会把画面压扁） */
+   屏幕又窄又长（21:9 的横屏窗口也不会把画面压扁）。
+   关键：必须排除平板（body.is-pad）。iPad 横屏宽度 >900，若命中这条规则，
+   整个 App 会被压成 460px 居中 —— 看起来就是「横屏里显示一个竖屏」。 */
 @media (min-width: 900px) {
-  body { background:#070a12; }
-  #app {
+  body:not(.is-pad) { background:#070a12; }
+  body:not(.is-pad) #app {
     max-width:460px; margin:0 auto;
     border-left:1px solid rgba(255,255,255,.06);
     border-right:1px solid rgba(255,255,255,.06);
     box-shadow:0 0 70px rgba(83,185,255,.14);
   }
+}
+
+/* 平板 / iPad：无论横竖屏都铺满整个屏幕，绝不套手机画幅。
+   横屏时按真实宽高比布局，工具栏分列左右，画面居中不留黑边。 */
+body.is-pad #app { max-width:none !important; margin:0 !important; border:0 !important; box-shadow:none !important; }
+@media (min-width: 900px) and (orientation: landscape) {
+  body.is-pad #app { width:100vw; height:100dvh; }
 }
 
 /* ============ 星空背景 ============ */

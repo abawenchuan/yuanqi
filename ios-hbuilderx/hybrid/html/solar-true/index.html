@@ -45,6 +45,20 @@
     // 静默错误捕获（不显示到屏幕，仅 console）
     window.addEventListener('error', function(e) { /* console.error(e.message) */ });
     window.addEventListener('unhandledrejection', function(e) { /* console.error(e.reason) */ });
+
+    // 平板识别：与主页面 main.js 保持一致。
+    // 关键：style.css 的「460px 手机画幅」只对 body:not(.is-pad) 生效，
+    // iPad 横屏宽度 >900 必须打上 is-pad，否则整个画面被压成 460px 居中，
+    // 看起来就是「横屏里显示一个竖屏」。
+    (function () {
+      try {
+        var ua = navigator.userAgent || '';
+        var pad = /iPad/.test(ua)
+          || (/Macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 1)
+          || (/Android/.test(ua) && !/Mobile/.test(ua));
+        if (pad || window.__yqIsPad === true) document.body.classList.add('is-pad');
+      } catch (e) {}
+    })();
   </script>
   <script src="textures.js"></script>
   <script src="satmaps.js"></script>

@@ -18,7 +18,13 @@ struct WebViewContainer: UIViewRepresentable {
         let contentController = WKUserContentController()
         contentController.add(context.coordinator, name: "yuanqi")
         // 注入 mock 桥：在任何页面脚本之前执行
-        let bridge = WKUserScript(source: BridgeJS.source,
+        /* iPadOS 13+ 的 UA 伪装成 Macintosh，H5 只能靠 maxTouchPoints 猜平板，
+           个别情况会漏判 → iPad 横屏误套 460px 手机画幅（显示成居中的竖屏）。
+           这里用 UIKit 的 idiom 在文档开始前显式注入 __yqIsPad，100% 可靠。 */
+        let isPad = UIDevice.current.userInterfaceIdiom == .pad
+        let padFlag = isPad ? "window.__yqIsPad = true;" : "window.__yqIsPad = false;"
+        let bridgeSrc = padFlag + "\n" + BridgeJS.source
+        let bridge = WKUserScript(source: bridgeSrc,
                                   injectionTime: .atDocumentStart,
                                   forMainFrameOnly: false)
         contentController.addUserScript(bridge)
