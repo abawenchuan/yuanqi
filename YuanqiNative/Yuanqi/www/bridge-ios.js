@@ -175,6 +175,13 @@
       if (typeof window.__yqOnProducts === 'function') { try { window.__yqOnProducts(data); } catch (e) {} }
       return;
     }
+    if (t === 'local_records') {
+      /* 本机购买记录（原生 UserDefaults 落盘）：镜像到 H5 仅供对账/客服排查，
+         不参与解锁判定 —— 解锁权威是 StoreKit currentEntitlements + 服务端收据校验。 */
+      try { localStorage.setItem('yuanqi_local_purchases', JSON.stringify(Array.isArray(data) ? data : [])); } catch (e) {}
+      if (typeof window.__yqOnLocalRecords === 'function') { try { window.__yqOnLocalRecords(data); } catch (e) {} }
+      return;
+    }
     if (t === 'ready') {
       if (typeof window.__yqOnIapReady === 'function') { try { window.__yqOnIapReady(); } catch (e) {} }
       return;
@@ -197,9 +204,13 @@
     }
     if (t === 'purchased' || t === 'restored') {
       var list = Array.isArray(data) ? data : [];
-      var token = '';
+      var token = '', tid = '';
       for (var i = 0; i < list.length; i++) {
-        if (list[i] && list[i].token) { token = list[i].token; break; }
+        if (list[i] && list[i].token) {
+          token = list[i].token;
+          tid = list[i].transactionId || '';
+          break;
+        }
       }
       if (!token) {
         busy = false;
@@ -207,23 +218,58 @@
         if (t === 'restored' && typeof window.__yqOnPayFail === 'function') window.__yqOnPayFail('nothing');
         return;
       }
-      verifyReceipt(token);
+      verifyReceipt(token, tid);
       return;
     }
   }
 
-  /* ---------- 6. 服务端验单 ---------- */
-  function verifyReceipt(token) {
+  /* ---------- 6. 服务端验单（严格：只有 Apple 权威确认才结算交易） ---------- */
+  /* 服务端确认成功后，才通知原生 finish 交易；transactionId 由原生缓存校验防伪造 */
+  function finishNativeTransaction(tid) {
+    if (!tid) return;
+    try {
+      if (channel && typeof channel.finishTransaction === 'function') {
+        channel.finishTransaction(tid);
+        return;
+      }
+    } catch (e) {}
+    try {
+      if (window.plus && plus.payment && plus.payment.getChannels) {
+        plus.payment.getChannels(function (chs) {
+          var c = (chs || []).filter(function (x) { return x && x.id === 'appleiap'; })[0];
+          if (c && typeof c.finishTransaction === 'function') c.finishTransaction(tid);
+        });
+      }
+    } catch (e) {}
+  }
+
+  function verifyReceipt(token, tid) {
     function done(ok, json) {
       busy = false;
       try {
-        if (ok && json && json.user) {
-          if (typeof ACCT_USER !== 'undefined') ACCT_USER = json.user;
-          if (typeof acctSaveToken === 'function' && typeof acctToken === 'function') {
-            acctSaveToken(acctToken(), json.user);
+        if (ok) {
+          /* 免注册买断：有账号就更新账号信息；没账号（匿名买断）也不影响解锁 */
+          if (json && json.user) {
+            if (typeof ACCT_USER !== 'undefined') ACCT_USER = json.user;
+            if (typeof acctSaveToken === 'function' && typeof acctToken === 'function') {
+              acctSaveToken(acctToken(), json.user);
+            }
+            if (typeof msSaveEnt === 'function' && json.user.access) msSaveEnt(json.user.access);
+            if (typeof syncAcctUI === 'function') syncAcctUI();
           }
-          if (typeof msSaveEnt === 'function' && json.user.access) msSaveEnt(json.user.access);
-          if (typeof syncAcctUI === 'function') syncAcctUI();
+          /* ★ 服务端验单通过 → 现在才结算（finish）交易 */
+          finishNativeTransaction(tid);
+          /* ★ 免注册买断：让原生用 StoreKit currentEntitlements 注入 __yqLifetime。
+             这样即使没登录账号，msAccess() 也能立即判定为已买断。 */
+          try {
+            if (channel && typeof channel.checkLifetime === 'function') channel.checkLifetime();
+            else if (window.plus && plus.payment && plus.payment.getChannels) {
+              plus.payment.getChannels(function (chs) {
+                var c = (chs || []).filter(function (x) { return x && x.id === 'appleiap'; })[0];
+                if (c && typeof c.checkLifetime === 'function') c.checkLifetime();
+              });
+            }
+          } catch (e) {}
         }
       } catch (e) {}
       if (typeof window.__yqOnPayDone === 'function') window.__yqOnPayDone(!!ok, json);
@@ -355,6 +401,14 @@
   }
 
   window.AndroidBilling = AndroidBilling;
+
+  /* 启动补单入口：原生把上次"扣款成功但没走到服务端确认"的未结算交易重新投递，
+     这里再走一遍严格验单；成功才 finish，避免用户付了钱拿不到会员。 */
+  window.__yqReplayPurchase = function (item) {
+    if (!item || !item.token) return;
+    try { verifyReceipt(item.token, item.transactionId || ''); } catch (e) {}
+  };
+
   /* 标记平台：account.js 靠它带 X-Platform: ios，服务端据此给 3 天试用 */
   window.__billingPlatform = 'apple';
 
@@ -368,6 +422,13 @@
     setTimeout(mirrorToNative, 8000);
     /* 拉一次商品价目（买断卡片要显示 App Store 本地化价格） */
     setTimeout(function () { try { AndroidBilling.refresh(); } catch (e) {} }, 1200);
+    /* 拉一次本机购买记录（原生 UserDefaults 落盘）镜像到 localStorage，供换机对账。
+       解锁不依赖它；仅作本地留存，真正权威是 StoreKit + 服务端收据校验。 */
+    setTimeout(function () {
+      try {
+        if (channel && typeof channel.localRecords === 'function') channel.localRecords();
+      } catch (e) {}
+    }, 1600);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

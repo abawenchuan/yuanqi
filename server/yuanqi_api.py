@@ -14,7 +14,7 @@
   GET  /access                                 → {server_now, trial_hours} 供客户端校时
   POST /redeem    {code}        (X-Token)      → 激活码开通
   POST /billing/ack {product_id, purchase_token} (X-Token) → 应用内购买回执（Play 侧校验见下）
-  POST /billing/apple {purchase_token} (X-Token) → 苹果收据校验（iOS 一次性买断 → 永久开通）
+  POST /billing/apple {purchase_token} （X-Token 可选） → 苹果严格验单（免注册匿名买断也可通过）
   POST /admin/grant  {email, days|forever}  (X-Admin)  → 人工开通（线下收款）
   POST /admin/code   {days|forever, count, note} (X-Admin) → 批量生成激活码
   GET  /admin/user   {email} (X-Admin)                → 查用户
@@ -181,6 +181,17 @@ def init_db():
         product_id TEXT,
         purchase_token TEXT,
         status TEXT,
+        created_at TEXT NOT NULL
+    )""")
+    # 苹果买断交易台账：transaction_id 唯一 → 防重放/幂等；退款可追溯撤销
+    c.execute("""CREATE TABLE IF NOT EXISTS apple_orders(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        transaction_id TEXT NOT NULL UNIQUE,
+        uid INTEGER,
+        email TEXT,
+        product_id TEXT,
+        environment TEXT,
+        status TEXT NOT NULL DEFAULT 'verified',
         created_at TEXT NOT NULL
     )""")
 
@@ -579,105 +590,159 @@ def admin_user():
 
 @app.route("/billing/apple", methods=["POST", "OPTIONS"])
 def billing_apple():
-    """苹果内购校验（iOS 包专用）。
+    """苹果内购「一次性买断」严格验单（App Store Server API）。
 
-    客户端把 App 收据（base64）发上来 → 服务端走 verifyReceipt 验真。
+    严格模式（对齐苹果规则）：
+      · 客户端传 StoreKit 2 的 JWS 签名交易（verification.jwsRepresentation），
+        不是老式 base64 收据。
+      · 服务端用 ASC 密钥签 JWT 调 Apple 官方 transactions 接口拉最新状态，
+        只信 Apple 返回的数据；客户端 JWS 仅用于取 transactionId 查询键。
+      · 校验 bundleId / productId / type=NonConsumable / environment /
+        revocationDate(退款) / quantity / appAppleId。
+      · transaction_id 唯一落库 → 防重放 + 幂等；命中已退款要撤销权限。
+      · 全部门禁通过后才写 plan='pro', paid_until=NULL（永久）。
 
-    本工程**不做订阅**：商品是一个非消耗型项目（一次性买断，永久使用）。
-      · 命中 APPLE_LIFETIME_IDS → plan='pro' + paid_until=NULL（永久），
-        不看 expires_date（非消耗型收据里也没有这个字段）
-      · 若将来又加了订阅商品（APPLE_IDS 里配），仍按到期时间续期，逻辑保留
-
-    前置条件：
-      1. App Store Connect 建好非消耗型项目 yuanqi.lifetime（无需订阅群组）
-      2. 可选：App 专用共享密钥 → 环境变量 YUANQI_APPLE_SECRET
+    环境变量：ASC_KEY_ID / ASC_ISSUER_ID / ASC_KEY_P8_B64（与 TestFlight 上传同一套），
+    可选 YUANQI_APP_APPLE_ID / YUANQI_APPLE_ALLOW_SANDBOX=1（TestFlight 阶段）。
     """
     if request.method == "OPTIONS":
         return ("", 204)
+    # 免注册买断：这里的严格验单只做风控校验（确认 JWS 真来自 Apple、商品/bundle/环境正确、
+    # 未退款、未重放）。买断权限的权威在客户端 StoreKit currentEntitlements（原生注入），
+    # 因此不强制登录：有 token 就顺带把订单挂到账号，没有 token 也允许匿名验单通过。
     u = user_by_token(get_token())
-    if not u:
-        return jsonify({"error": "need_token"}), 401
+    uid = u["id"] if u else None
+    email = u["email"] if u else ""
     if not APPLE_IDS:
         return jsonify({"error": "apple_billing_not_configured"}), 501
 
     d = request.get_json(silent=True) or {}
-    b64 = (d.get("purchase_token") or "").strip()
-    if not b64:
-        return jsonify({"error": "missing_receipt"}), 400
-
-    import urllib.request as _ur
-
-    payload = json.dumps({"receipt-data": b64, "password": APPLE_SECRET,
-                          "exclude-old-transactions": True}).encode("utf-8")
-
-    def _post(url):
-        req = _ur.Request(url, data=payload, headers={"Content-Type": "application/json"})
-        with _ur.urlopen(req, timeout=30) as r:
-            return json.loads(r.read().decode("utf-8", "ignore"))
+    jws = (d.get("purchase_token") or d.get("jws") or "").strip()
+    if not jws:
+        return jsonify({"error": "missing_transaction"}), 400
 
     try:
-        res = _post("https://buy.itunes.apple.com/verifyReceipt")
-        if res.get("status") == 21007:      # 沙盒收据打到生产入口 → 换沙盒再验
-            res = _post("https://sandbox.itunes.apple.com/verifyReceipt")
+        import apple_iap
+        info, transaction_id = apple_iap.verify_purchase(
+            jws, APPLE_IDS, APPLE_LIFETIME_IDS,
+            bundle_id=APPLE_BUNDLE,
+            app_apple_id=os.environ.get("YUANQI_APPLE_APP_APPLE_ID", "").strip() or None,
+            allow_sandbox=(os.environ.get("YUANQI_APPLE_ALLOW_SANDBOX", "0").strip() == "1"),
+        )
     except Exception as e:
-        return jsonify({"error": "apple_verify_unreachable", "detail": str(e)}), 502
+        code = getattr(e, "code", None)
+        if code is None:
+            code = "apple_verify_unreachable"
+        detail = getattr(e, "detail", None) or str(e)[:200]
+        app.logger.warning("apple iap verify failed: %s | %s", code, detail)
+        # 配置缺失类错误让调用方明确知道，不要误判成用户付款失败
+        if code in ("asc_not_configured", "bad_p8_key"):
+            return jsonify({"error": "apple_billing_not_configured", "detail": code}), 501
+        if code in ("apple_auth_failed", "apple_rate_limited", "apple_unreachable",
+                    "apple_http_error_500", "apple_http_error_503"):
+            return jsonify({"error": "apple_verify_unavailable", "detail": code}), 503
+        if code == "transaction_not_found":
+            return jsonify({"error": "transaction_not_found"}), 404
+        if code == "refunded":
+            # 退款：标记台账。买断权威在 StoreKit（退款后 entitlement 自动消失），
+            # 服务端只需把订单标记为已退款；若曾挂到某账号，顺带撤销其权限。
+            c = db()
+            c.execute("UPDATE orders SET status='refunded' WHERE transaction_id=?", (transaction_id,))
+            c.execute("UPDATE apple_orders SET status='refunded' WHERE transaction_id=?", (transaction_id,))
+            if uid is not None:
+                c.execute("UPDATE users SET plan='trial', paid_until=NULL WHERE id=? "
+                          "AND id IN (SELECT uid FROM apple_orders WHERE transaction_id=? AND status='refunded')",
+                          (uid, transaction_id))
+            c.commit()
+            c.close()
+            return jsonify({"error": "refunded"}), 403
+        if code == "sandbox_not_allowed":
+            return jsonify({"error": "sandbox_not_allowed", "detail": "TestFlight 请在服务端开 YUANQI_APPLE_ALLOW_SANDBOX=1"}), 403
+        return jsonify({"error": code, "detail": detail}), 400
 
-    if res.get("status") != 0:
-        return jsonify({"error": "apple_verify_failed", "status": res.get("status")}), 400
+    pid = str(info.get("productId") or "yuanqi.lifetime")
+    tid = transaction_id
 
-    bid = (res.get("receipt") or {}).get("bundle_id", "")
-    if bid and APPLE_BUNDLE and bid != APPLE_BUNDLE:
-        return jsonify({"error": "wrong_bundle", "bundle": bid}), 400
-
-    # 购买记录：非消耗型在 in_app，订阅在 latest_receipt_info，两处都翻一遍
-    items = []
-    for key in ("latest_receipt_info", "in_app"):
-        for t in (res.get(key) or []):
-            if t.get("product_id") in APPLE_IDS:
-                items.append(t)
-    if not items:
-        return jsonify({"error": "no_matching_purchase"}), 402
-
-    # ① 一次性买断（非消耗型）→ 永久开通，不涉及到期时间
-    life = [t for t in items if t.get("product_id") in APPLE_LIFETIME_IDS]
-    if life:
-        pid = life[-1].get("product_id") or "yuanqi.lifetime"
-        c = db()
-        # paid_until=NULL 在本项目口径里就是「永久」
-        c.execute("UPDATE users SET plan='pro', paid_until=NULL WHERE id=?", (u["id"],))
-        c.commit()
-        fresh = c.execute("SELECT * FROM users WHERE id=?", (u["id"],)).fetchone()
-        c.close()
-        return jsonify({"ok": True, "product": pid, "plan": "lifetime",
-                        "paid_until": None, "user": public_user(fresh)})
-
-    # ② 兼容分支：如果配的是自动续期订阅，取到期时间最晚的一条
-    best_ms, best_pid = 0, ""
-    for t in items:
-        try:
-            exp = int(t.get("expires_date_ms", "0"))
-        except (TypeError, ValueError):
-            continue
-        if exp > best_ms:
-            best_ms, best_pid = exp, t.get("product_id", "")
-
-    now_ms = int(time.time() * 1000)
-    if best_ms <= now_ms:
-        return jsonify({"error": "no_active_subscription"}), 402
-
-    # 不碰时区：直接按「还剩多少毫秒」往后推
-    until = now_ts() + (best_ms - now_ms) // 1000
     c = db()
-    row = c.execute("SELECT paid_until FROM users WHERE id=?", (u["id"],)).fetchone()
-    if row and row["paid_until"] and row["paid_until"] > until:
-        until = row["paid_until"]        # 不缩短用户已买到的有效期
-    c.execute("UPDATE users SET plan='pro', paid_until=? WHERE id=?", (until, u["id"]))
-    c.commit()
-    fresh = c.execute("SELECT * FROM users WHERE id=?", (u["id"],)).fetchone()
+    # 防重放 / 幂等：同一交易只允许记录一次。已验证的交易重复提交直接放行（幂等），
+    # 因为买断权威在 StoreKit，服务端台账只负责防伪造/防退款后复用。
+    prior = c.execute("SELECT uid, status FROM apple_orders WHERE transaction_id=?", (tid,)).fetchone()
+    if prior:
+        c.close()
+        if prior["status"] == "verified":
+            resp = {"ok": True, "plan": "lifetime", "product": pid,
+                    "transaction_id": tid, "already_granted": True, "paid_until": None}
+            if uid is not None:
+                fresh = db()
+                row = fresh.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
+                fresh.close()
+                if row:
+                    resp["user"] = public_user(row)
+            return jsonify(resp)
+        return jsonify({"error": "transaction_reused", "detail": "该交易已撤销"}), 409
+
+    # 全部通过 → 落台账（匿名时 uid/email 为空）；有账号则顺带开通账号权限。
+    # 买断权威仍在客户端 StoreKit，服务端这里是严格风控记录，不负责解锁。
+    try:
+        c.execute("INSERT INTO apple_orders(transaction_id,uid,email,product_id,environment,status,created_at) "
+                  "VALUES(?,?,?,?,?,?,?)",
+                  (tid, uid, email, pid, str(info.get("environment") or ""),
+                   "verified", iso()))
+        if uid is not None:
+            c.execute("UPDATE users SET plan='pro', paid_until=NULL WHERE id=?", (uid,))
+        c.commit()
+    except sqlite3.IntegrityError:
+        c.rollback()
+        c.close()
+        return jsonify({"error": "transaction_reused"}), 409
+    resp = {"ok": True, "plan": "lifetime", "product": pid,
+            "transaction_id": tid, "paid_until": None}
+    if uid is not None:
+        fresh = c.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
+        if fresh:
+            resp["user"] = public_user(fresh)
     c.close()
-    return jsonify({"ok": True, "product": best_pid,
-                    "paid_until": iso(datetime.datetime.fromtimestamp(until, datetime.timezone.utc)),
-                    "user": public_user(fresh)})
+    return jsonify(resp)
+
+
+@app.route("/billing/apple/notify", methods=["POST"])
+def apple_billing_notify():
+    """App Store Server Notifications V2：退款/撤销 → 撤销会员权限。
+
+    Apple POST 的 JSON: {"signedPayload": "<JWS>"}
+    只有 REFUND / REVOKE 且能在 apple_orders 找到交易时才撤销，
+    避免误伤（比如退款后又重新购买）。
+    """
+    d = request.get_json(silent=True) or {}
+    signed = (d.get("signedPayload") or "").strip()
+    if not signed:
+        return jsonify({"error": "missing_signed_payload"}), 400
+    try:
+        import apple_iap
+        ntype, tid = apple_iap.parse_notification(signed)
+    except Exception as e:
+        return jsonify({"error": getattr(e, "code", "bad_notification")}), 400
+
+    if ntype not in apple_iap.REFUND_NOTIFICATIONS or not tid:
+        # 其它通知（如 DID_RENEW / INITIAL_PURCHASE）只需回 200 确认收到
+        return jsonify({"ok": True, "ignored": True, "type": ntype})
+
+    c = db()
+    row = c.execute("SELECT uid, status FROM apple_orders WHERE transaction_id=?", (tid,)).fetchone()
+    if not row or row["status"] != "verified":
+        c.close()
+        return jsonify({"ok": True, "ignored": True, "reason": "unknown_transaction"})
+    c.execute("UPDATE apple_orders SET status='refunded' WHERE transaction_id=?", (tid,))
+    # 匿名买断（uid 为空）没有本地账号可降级：权威在 StoreKit，退款后 entitlement 自动失效。
+    # 有账号的：只有该用户不再持有任何其它有效买断交易时才降级（防止买过两笔退一笔）。
+    if row["uid"] is not None:
+        active = c.execute("SELECT COUNT(*) AS n FROM apple_orders WHERE uid=? AND status='verified'",
+                           (row["uid"],)).fetchone()["n"]
+        if active == 0:
+            c.execute("UPDATE users SET plan='trial', paid_until=NULL, trial_end=0 WHERE id=?", (row["uid"],))
+    c.commit()
+    c.close()
+    return jsonify({"ok": True, "revoked": True, "type": ntype, "transaction_id": tid})
 
 
 if __name__ == "__main__":

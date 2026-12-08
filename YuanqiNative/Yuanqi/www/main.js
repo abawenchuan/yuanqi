@@ -115,7 +115,7 @@ function updateLangBtn() {
 const YQ_ABOUT = {
   ver: 'V1.0',
   pkg: 'com.jianwu.periodic',
-  icp: '蜀ICP备00000000号-2A',
+  icp: '蜀ICP备2026054247号-4A',
   ga:  '川公网安备51010702000000号',
   mail:'9496352@qq.com',
   base:'http://47.108.220.19/yuanqi/'
@@ -146,7 +146,7 @@ function showAbout() {
       </div>
       <div class="ab-sub">${t('微观世界科普软件','Micro-world science app')}</div>
       <div class="ab-body">
-        ${row(t('主办单位','Creator'), t('成都赛里木文化传播有限公司','Wang Jianwu'))}
+        ${row(t('开发者','Developer'), t('王建武','Wang Jianwu'))}
         ${row(t('应用包名','Package'), YQ_ABOUT.pkg)}
         ${row(t('APP 备案号','APP filing No.'), YQ_ABOUT.icp)}
         ${row(t('公安备案号','Public security filing'), YQ_ABOUT.ga)}
@@ -158,8 +158,9 @@ function showAbout() {
         <div class="ab-btn" onclick="openUrl('${YQ_ABOUT.base}agreement.html')">${t('用户服务协议','Terms of Service')}</div>
         <div class="ab-btn ghost" onclick="openUrl('${YQ_ABOUT.base}permissions.html')">${t('权限与信息清单','Permissions')}</div>
         <div class="ab-btn ghost" onclick="openUrl('${YQ_ABOUT.base}index.html')">${t('产品官网','Website')}</div>
+        ${typeof msRestore === 'function' ? `<div class="ab-btn" onclick="closeAbout();msRestore()">${t('恢复购买','Restore Purchases')}</div>` : ''}
       </div>
-      <div class="ab-foot">${t('不注册不收集任何个人信息；无广告、无内购。','No personal data is collected unless you create an account. No ads, no in-app purchases.')}</div>
+      <div class="ab-foot">${t('免注册，下载即用；无广告、无订阅，一次买断永久使用。','No sign-up needed. No ads, no subscription — one-time purchase for lifetime use.')}</div>
     </div>`;
   m.classList.add('show');
   aboutOpen = true;

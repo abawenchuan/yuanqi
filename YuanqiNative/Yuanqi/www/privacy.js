@@ -3,12 +3,12 @@
    改内容只改这里，不会出现两处说法不一致。
    文案口径必须和实际行为对上：不注册时不收集任何个人信息；注册只存邮箱 + 密码哈希。 */
 
-const PRIVACY_UPDATED = '2026-10-20';
-const PRIVACY_ORG = '成都赛里木文化传播有限公司';
-const PRIVACY_CREATOR = 'Wang Jianwu';   // 英文版创建人（中文版仍用公司主体）
-const PRIVACY_APP = 'Origin（源起）';
+const PRIVACY_UPDATED = '2026-12-08';
+const PRIVACY_ORG = '王建武';   // 开发者（个人开发者，无公司主体）
+const PRIVACY_CREATOR = 'Wang Jianwu';   // 英文版开发者名
+const PRIVACY_APP = '源起（Origin）';
 const PRIVACY_MAIL = '9496352@qq.com';
-const PRIVACY_ICP = '蜀ICP备00000000号-2A';
+const PRIVACY_ICP = '蜀ICP备2026054247号-4A';
 
 const PRIVACY = {
   zh: {
@@ -16,8 +16,8 @@ const PRIVACY = {
     meta: `适用于 ${PRIVACY_APP} 客户端与网页版 · 更新日期 ${PRIVACY_UPDATED} · 生效日期 ${PRIVACY_UPDATED}`,
     sections: [
       { h: '一、我们是谁', blocks: [
-        { p: `${PRIVACY_APP} 由${PRIVACY_ORG}（以下简称"我们"）开发和运营。本政策说明我们如何对待你在使用本软件时涉及的信息。` },
-        { p: '一句话概括：<b>不注册就完全匿名使用，我们不收集任何个人信息；只有你主动注册账号时，才会保存你的邮箱和一个无法还原的密码哈希。</b>' }
+        { p: `${PRIVACY_APP} 由个人开发者${PRIVACY_ORG}（以下简称"我们"）开发和运营。本政策说明我们如何对待你在使用本软件时涉及的信息。` },
+        { p: '一句话概括：<b>本软件免注册、下载即用，你不注册也能完整试用；账号注册完全自愿，只有你主动注册时才会保存邮箱和一个无法还原的密码哈希。</b>' }
       ]},
       { h: '二、我们不收集什么', blocks: [
         { p: '本软件没有广告 SDK、没有统计 SDK、没有第三方登录，下列信息我们从不读取、不上传：' },
@@ -45,7 +45,9 @@ const PRIVACY = {
         { p: '未注册时，软件的全部功能（元素周期表、原子 / 分子 3D 模型、太阳系）均可正常使用，不产生任何账号数据。' }
       ]},
       { h: '四、试用与付费', blocks: [
-        { p: '本软件提供 24 小时全功能免费试用。试用结束后，注册并开通（激活码 / 应用内购买）即可继续使用。我们只记录你账号的会员状态（试用开始时间、开通方式与有效期），不记录你的浏览内容。未注册用户的试用计时仅保存在本设备。' }
+        { p: '本软件免注册、下载即用，提供 3 天全功能免费试用（iOS 版 3 天 / 安卓版 24 小时）。试用结束后，可一次性买断永久使用，无需注册账号。' },
+        { p: 'iOS 版通过 App Store 内购完成一次性买断（非消耗型项目，不是订阅、不会自动续费）。购买资格以你的 Apple ID 购买记录为准，换设备后用同一 Apple ID 点「恢复购买」即可找回。我们服务端仅做购买凭证的真实性校验与交易台账记录，不因买断而收集你的个人信息。' },
+        { p: '如你自愿注册账号，我们只保存账号的会员状态（试用开始时间、开通方式与有效期），不记录你的浏览内容；未注册用户的试用计时仅保存在本设备。' }
       ]},
       { h: '五、信息如何使用', blocks: [
         { p: '上述信息仅用于：① 完成注册、登录与身份校验；② 在你忘记密码或账号异常时提供客服支持；③ 满足法律法规对账号实名与日志留存的要求。' },
@@ -84,7 +86,7 @@ const PRIVACY = {
         { p: '本政策如有实质性变更，我们会在 APP 内"关于"页与官网同步更新并标注更新日期。继续使用即视为接受更新后的政策。' }
       ]},
       { h: '十二、联系我们', blocks: [
-        { p: `运营者：${PRIVACY_ORG}<br>客服邮箱：${PRIVACY_MAIL}<br>APP 备案号：${PRIVACY_ICP}` },
+        { p: `开发者：${PRIVACY_ORG}<br>客服邮箱：${PRIVACY_MAIL}<br>APP 备案号：${PRIVACY_ICP}` },
         { p: '我们通常在 3 个工作日内回复。' }
       ]}
     ],
@@ -96,8 +98,8 @@ const PRIVACY = {
     meta: `For the ${PRIVACY_APP} app and web version · Last updated ${PRIVACY_UPDATED} · Effective ${PRIVACY_UPDATED}`,
     sections: [
       { h: '1. Who we are', blocks: [
-        { p: `${PRIVACY_APP} is created and maintained by ${PRIVACY_CREATOR} ("we"). This policy explains how we handle information when you use the app.` },
-        { p: 'In one sentence: <b>without an account the app is fully anonymous and we collect nothing; only if you choose to register do we store your email and a password hash that cannot be reversed.</b>' }
+        { p: `${PRIVACY_APP} is created and maintained by individual developer ${PRIVACY_CREATOR} ("we"). This policy explains how we handle information when you use the app.` },
+        { p: 'In one sentence: <b>the app needs no sign-up — download and use it; an account is entirely optional, and only if you choose to register do we store your email and a password hash that cannot be reversed.</b>' }
       ]},
       { h: '2. What we never collect', blocks: [
         { p: 'The app contains no advertising SDK, no analytics SDK and no third-party login. We never read or upload:' },
@@ -125,7 +127,9 @@ const PRIVACY = {
         { p: 'Without an account, every feature (periodic table, atom / molecule 3D models, solar system) works normally and no account data is created.' }
       ]},
       { h: '4. Trial and payment', blocks: [
-        { p: 'The app includes a 24-hour full-feature free trial. After it ends, sign up and activate (activation code / in-app purchase) to keep using it. We store only your entitlement status (trial start, activation method, expiry) — never what you browse. For guests the trial timer lives on your device only.' }
+        { p: 'The app needs no sign-up — download and use it. It includes a 3-day full-feature free trial on iOS (24 hours on Android). After the trial, you can buy a lifetime unlock with no account required.' },
+        { p: 'On iOS the lifetime unlock is a one-time in-app purchase (non-consumable — not a subscription, no automatic renewal). Your entitlement is tied to your Apple ID; on another device, use the same Apple ID and tap Restore Purchases. Our server only verifies the purchase credential and keeps a transaction ledger — buying does not collect any personal information about you.' },
+        { p: 'If you voluntarily create an account, we store only your entitlement status (trial start, activation method, expiry) — never what you browse. For guests the trial timer lives on your device only.' }
       ]},
       { h: '5. How we use it', blocks: [
         { p: 'Only to: (a) register you, sign you in and verify identity; (b) support you when you forget your password or notice unusual activity; (c) meet legal record-keeping requirements.' },

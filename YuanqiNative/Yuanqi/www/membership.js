@@ -1,16 +1,18 @@
-/* ============ 会员 / 试用（iOS 3 天，安卓 24 小时）============
+/* ============ 会员 / 试用（免注册 · iOS 3 天，安卓 24 小时）============
    规则：
-     · 新用户首次打开起免费试用全功能（本地计时 + 服务端按注册时间计时，取服务端为准）
+     · 免注册：下载即用，首次打开起免费试用全功能（本地计时）
        iOS 3 天（72 小时）/ 安卓 24 小时
      · 试用到期后显示付费墙，锁定内容
      · 开通方式：
          iOS —— App Store 一次性买断（非消耗型内购 yuanqi.lifetime），走 plus.payment appleiap，
-                收据交服务端 /billing/apple 验真后写 plan=pro + paid_until=NULL（永久）
+                收据交服务端 /billing/apple 严格验真；买断权威以 Apple 的
+                Transaction.currentEntitlements 为准（原生注入 window.__yqLifetime），
+                换设备用同一 Apple ID「恢复购买」即可找回，不要求注册本站账号
                 **没有订阅、没有自动续费**，苹果准则里属于「非消耗型项目」
          安卓 —— 激活码（/redeem）或已开通账号登录
      · 测试账号 9496352@qq.com 由服务端标记 is_admin，永远解锁
    依赖：account.js（acctApi / acctToken / ACCT_USER / syncAcctUI）、lang.js（t）
-          bridge-ios.js（iOS 上提供 window.AndroidBilling）
+         bridge-ios.js（iOS 上提供 window.AndroidBilling）
    ================================================= */
 const MS_IOS = (typeof window !== 'undefined' && window.__billingPlatform === 'apple');
 const MS_FIRST_KEY = 'origin_first_run';   // 首次打开时间（毫秒）
@@ -56,8 +58,13 @@ function msSaveEnt(access) {
   try { localStorage.setItem(MS_ENT_KEY, JSON.stringify(access || null)); } catch (e) {}
 }
 
-/* ---------- 权限判定：账号权限优先，其次本地试用 ---------- */
+/* ---------- 权限判定：StoreKit 买断 > 账号权限 > 本地试用 ----------
+   免注册买断：买断的权威是 Apple 的 Transaction.currentEntitlements，
+   原生在启动 / 购买成功后写入 window.__yqLifetime，不依赖自建账号。 */
 function msAccess() {
+  if (MS_IOS && window.__yqLifetime === true) {
+    return { ok: true, plan: 'lifetime', leftMs: 0, src: 'storekit' };
+  }
   const u = (typeof ACCT_USER !== 'undefined') ? ACCT_USER : null;
   const a = (u && u.access) ? u.access : null;
   if (a) {
@@ -73,11 +80,11 @@ function msAccess() {
 function msText() {
   return {
     title: t('试用已结束', 'Free trial ended'),
-    sub: t('Origin 提供 24 小时全功能免费试用。开通后可无限使用全部内容。',
-           'Origin includes a 24-hour full-feature trial. Activate to keep exploring everything.'),
+    sub: t('源起提供 3 天全功能免费试用，无需注册。开通后可无限使用全部内容。',
+           'Origin includes a 3-day full-feature trial with no sign-up. Activate to keep exploring everything.'),
     b1: t('全部元素、分子、太阳系内容', 'Every element, molecule and solar-system scene'),
     b2: t('持续更新，无广告、无内购弹窗', 'Ongoing updates — no ads, no purchase prompts'),
-    b3: t('同一邮箱可多设备登录', 'Sign in on several devices with one email'),
+    b3: t('无需注册，下载即用', 'No sign-up needed — just download and use'),
     price: t('获取开通码', 'Get an activation code'),
     buyTip: t('发邮件到 9496352@qq.com（注明注册邮箱），收到开通码后填在下面。',
               'Email 9496352@qq.com from your registered address, then enter the code below.'),
@@ -98,8 +105,8 @@ function msText() {
 
     /* ---------- iOS 一次性买断付费墙 ---------- */
     subTitle: t('免费试用已结束', 'Your free trial has ended'),
-    subDesc: t('源起提供 3 天全功能免费试用。一次购买即可永久使用全部内容，不订阅、不自动续费。',
-               'Origin includes a 3-day full-feature trial. One purchase unlocks everything for good — no subscription, no auto-renewal.'),
+    subDesc: t('源起提供 3 天全功能免费试用，无需注册。一次购买即可永久使用全部内容，不订阅、不自动续费。',
+               'Origin includes a 3-day full-feature trial with no sign-up. One purchase unlocks everything for good — no subscription, no auto-renewal.'),
     lifeName: t('永久解锁', 'Lifetime unlock'),
     lifeTag: t('一次买断', 'One-time'),
     perOnce: t(' / 永久', ' once'),
@@ -114,10 +121,8 @@ function msText() {
     payOk: t('购买成功，已永久解锁全部内容', 'Purchased — everything is unlocked'),
     payFail: t('购买已取消', 'Purchase cancelled'),
     payErr: t('结算失败，请稍后再试', 'Could not complete the purchase'),
-    needLoginPay: t('请先登录或注册账号，购买会绑定到这个邮箱',
-                    'Sign in first — the purchase is tied to this email'),
-    onceNote: t('一次性付费，不是订阅：不会自动扣款、无需续费。换设备时用同一 Apple ID 登录，点「恢复购买」即可重新解锁。',
-                'A one-time payment, not a subscription: no automatic charges and nothing to renew. On another device, sign in with the same Apple ID and tap Restore Purchases.'),
+    onceNote: t('一次性付费，不是订阅：不会自动扣款、无需续费。无需注册账号；换设备时用同一 Apple ID 点「恢复购买」即可重新解锁。',
+                'A one-time payment, not a subscription: no automatic charges and nothing to renew. No account needed — on another device, use the same Apple ID and tap Restore Purchases.'),
     terms: t('用户协议', 'Terms of Use'),
     /**/
     subActive: t('会员有效期至', 'Active until')
@@ -402,12 +407,7 @@ function msBuyIap(which) {
   const L = msText();
   const pid = MS_PIDS[which] || MS_PIDS.life;
   if (!pid) return;
-  /* 买断也要绑到账号上：换设备靠账号 + 恢复购买找回 */
-  if (typeof acctToken === 'function' && !acctToken()) {
-    msMsg(L.needLoginPay);
-    msGoLogin();
-    return;
-  }
+  /* 免注册买断：买断归属由 Apple ID + 恢复购买负责，不要求注册本站账号 */
   if (!MS_PRICES[pid]) {
     msMsg(L.priceLoading);
     try { window.AndroidBilling && AndroidBilling.refresh(); } catch (e) {}

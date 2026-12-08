@@ -86,15 +86,9 @@ struct WebViewContainer: UIViewRepresentable {
                 let pid = body["pid"] as? String ?? "yuanqi.lifetime"
                 IAPManager.shared.buy(pid) { result in
                     switch result {
-                    case .success(let token):
-                        // bridge-ios.js 的 directBuy 从 transactionReceipt 取 token
-                        let item: [String: Any] = [
-                            "transactionReceipt": token,
-                            "token": token,
-                            "products": [pid],
-                            "acknowledged": true
-                        ]
-                        self.evalJS(IAPBridge.billingJSON(type: "purchased", data: [item]))
+                    case .success(let purchase):
+                        // JWS 交给 H5 → 服务端严格验单；此时不 finish 交易
+                        self.evalJS(IAPBridge.billingJSON(type: "purchased", data: [purchase.toDict()]))
                     case .cancelled:
                         self.evalJS(IAPBridge.billingJSON(type: "cancelled", data: nil))
                     case .pending:
@@ -104,6 +98,23 @@ struct WebViewContainer: UIViewRepresentable {
                                                           data: ["where": "buy", "message": msg]))
                     }
                 }
+
+            case "iap_finish":
+                // 服务端验单通过后，H5 才通知原生结算交易
+                let tid = body["transactionId"] as? String ?? ""
+                IAPManager.shared.finish(transactionId: tid)
+                // 交易已结算 → 权威状态生效，刷新 H5 的买断标志
+                self.injectLifetimeState()
+
+            case "iap_check":
+                // H5 主动请求刷新买断状态（恢复购买后 / 付费墙打开时）
+                self.injectLifetimeState()
+
+            case "iap_records":
+                // 本机购买记录（UserDefaults 落盘）：回调给 H5 做对账，不参与解锁判定。
+                // 走 __nativeBilling(type:local_records)，与 bridge-ios.js 同一处理通道。
+                let records = IAPManager.shared.localPurchases()
+                self.evalJS(IAPBridge.billingJSON(type: "local_records", data: records))
 
             case "iap_restore":
                 IAPManager.shared.restore { items in
@@ -117,6 +128,7 @@ struct WebViewContainer: UIViewRepresentable {
                         return d
                     }
                     self.evalJS(IAPBridge.billingJSON(type: "restored", data: out))
+                    self.injectLifetimeState()
                 }
 
             default:
@@ -137,6 +149,31 @@ struct WebViewContainer: UIViewRepresentable {
             })();
             """
             webView.evaluateJavaScript(bind, completionHandler: nil)
+
+            // 免注册买断状态：用 StoreKit currentEntitlements 作为权威，
+            // 注入 window.__yqLifetime 供 H5 的 msAccess() 判定，不依赖自建账号。
+            self.injectLifetimeState()
+
+            // 启动补单：上次扣款成功但没走到服务端确认的交易，重新投递给 H5 验单。
+            // H5 的 window.__yqReplayPurchase 由 bridge-ios.js 提供（见该文件）。
+            IAPManager.shared.replayUnfinished { [weak self] item in
+                guard let self = self else { return }
+                guard let json = try? JSONSerialization.data(withJSONObject: item),
+                      let js = String(data: json, encoding: .utf8) else { return }
+                self.evalJS("(function(){try{if(typeof window.__yqReplayPurchase==='function')"
+                    + "window.__yqReplayPurchase(\(js));}catch(e){}})();")
+            }
+        }
+
+        /// 查询 StoreKit 买断状态并注入 H5。买断权威在 Apple，不在自建账号。
+        func injectLifetimeState() {
+            IAPManager.shared.checkLifetime { [weak self] unlocked in
+                guard let self = self else { return }
+                let flag = unlocked ? "true" : "false"
+                self.evalJS("(function(){try{window.__yqLifetime=\(flag);"
+                    + "if(typeof window.__yqOnLifetime==='function')window.__yqOnLifetime(\(flag));"
+                    + "}catch(e){}})();")
+            }
         }
 
         func evalJS(_ script: String) {

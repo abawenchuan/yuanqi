@@ -20,22 +20,13 @@
   function shellHTML(title, sub) {
     var zh = curLang() === 'zh';
     return ''
-      + '<div class="dl-shell" style="width:100%;display:flex;flex-direction:column;align-items:center;flex:1;min-height:0;">'
+      + '<div class="dl-shell" style="width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;min-height:0;">'
       + '  <div class="dl-emblem" id="dl-emblem">'
       + '    <div class="dl-orbit dl-o1"></div><div class="dl-orbit dl-o2"></div><div class="dl-orbit dl-o3"></div>'
       + '    <div class="dl-core"></div>'
       + '  </div>'
       + '  <div class="dl-brand">' + (zh ? '源 起' : 'ORIGIN') + '</div>'
-      + '  <div class="dl-tag">' + (title || (zh ? '探索万物' : 'EXPLORE EVERYTHING')) + '</div>'
-      + '  <div class="dl-sub">' + (sub || '') + '</div>'
-      + '  <div class="dl-grid">'
-      + '    <div class="dl-card c1" data-go="element"><div class="dl-ci">⚛</div><div class="dl-ct">' + TT('元素', 'Elements') + '</div>'
-      + '      <div class="dl-cd">' + TT('118 种构成世界的积木', '118 building blocks of matter') + '</div></div>'
-      + '    <div class="dl-card c2" data-go="molecule"><div class="dl-ci">◈</div><div class="dl-ct">' + TT('分子', 'Molecules') + '</div>'
-      + '      <div class="dl-cd">' + TT('旋转 3D 球棍模型', 'Spin 3D ball-stick models') + '</div></div>'
-      + '    <div class="dl-card c3 wide" data-go="solar"><div class="dl-ci">●</div><div class="dl-ct">' + TT('太阳系', 'Solar System') + '</div>'
-      + '      <div class="dl-cd">' + TT('真实位置 · 时间旅行', 'Real positions · time travel') + '</div></div>'
-      + '  </div>'
+      + '  <div class="dl-tag">' + (title || (zh ? '探索万物 · 从原子到宇宙' : 'ATOMS TO THE COSMOS')) + '</div>'
       + '</div>';
   }
 
@@ -51,17 +42,6 @@
     var sub = sEl ? sEl.innerHTML : '';
     w.classList.add('dl-hero');
     w.innerHTML = shellHTML(title, sub);
-
-    var grid = w.querySelector('.dl-grid');
-    if (grid) grid.addEventListener('click', function (e) {
-      var card = e.target.closest('.dl-card');
-      if (!card) return;
-      ripple(e, card);
-      var go = card.getAttribute('data-go');
-      var id = go === 'molecule' ? 'btn-molecules' : (go === 'solar' ? 'btn-solar' : 'btn-element');
-      var b = document.getElementById(id);
-      if (b) b.click();
-    });
   }
 
   function ripple(e, host) {

@@ -106,14 +106,13 @@
     var bar = document.createElement('div');
     /* 顶部/左右留出安全区：状态栏常驻，标题栏不能压到状态栏图标上；
        iPad 横屏状态栏在左右两侧，用 max() 兼容两种方向。 */
-    bar.style.cssText = 'position:absolute;top:max(0px,env(safe-area-inset-top));left:0;right:0;height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));box-sizing:border-box;z-index:2;background:linear-gradient(to bottom,rgba(0,0,0,.72),transparent);font:13px/1 -apple-system,"PingFang SC",sans-serif;color:#cbd5e1;';
-    var title = document.createElement('span');
-    title.textContent = '🔭 ' + t('太阳系 · 真实比例', 'Solar System · True Scale');
+    bar.style.cssText = 'position:absolute;top:max(0px,env(safe-area-inset-top));left:0;right:0;height:44px;display:flex;align-items:center;justify-content:flex-start;padding:0 max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));box-sizing:border-box;z-index:2;pointer-events:none;background:linear-gradient(to bottom,rgba(0,0,0,.72),transparent);font:13px/1 -apple-system,"PingFang SC",sans-serif;color:#cbd5e1;';
+    /* 左上角标题已移除：iframe 内的太阳系引擎自带标题栏，
+       这里再放一个「🔭 太阳系 · 真实比例」会和它重叠。只保留右上角关闭按钮。 */
     var close = document.createElement('span');
     close.textContent = '✕ ' + t('关闭', 'Close');
-    close.style.cssText = 'padding:6px 10px;border:1px solid rgba(255,255,255,.2);border-radius:9px;cursor:pointer;color:#bfe6ff;';
+    close.style.cssText = 'padding:6px 10px;border:1px solid rgba(255,255,255,.2);border-radius:9px;cursor:pointer;color:#bfe6ff;pointer-events:auto;';
     close.addEventListener('click', function (e) { e.stopPropagation(); closeOverlay(); });
-    bar.appendChild(title);
     bar.appendChild(close);
     ov.appendChild(bar);
 

@@ -74,6 +74,21 @@ enum BridgeJS {
             window.__yqRestoreOK = ok || function(){};
             window.__yqRestoreFail = fail || function(){};
             send({t:'iap_restore'});
+          },
+          /* 服务端验单通过后才结算：bridge-ios.js 验单成功后调用。
+             transactionId 由原生缓存校验，防止伪造 ID 误结算。 */
+          finishTransaction: function(tid){
+            send({t:'iap_finish', transactionId: String(tid||'')});
+          },
+          /* 免注册买断：请原生用 StoreKit currentEntitlements 刷新买断状态 */
+          checkLifetime: function(){
+            send({t:'iap_check'});
+          },
+          /* 本机购买记录（UserDefaults 落盘）：换机/重装对账用。
+             原生回传 __nativeBilling(type:local_records) 给 H5 留存。
+             只作留存参考，解锁权威仍是 StoreKit + 服务端收据校验。 */
+          localRecords: function(){
+            send({t:'iap_records'});
           }
         };
       }
