@@ -23,10 +23,205 @@ const ATOM_RADII = {
 };
 
 let moleculeScene = null;
-let molViewMode = 'mol'; // 'mol' 单个分子球棍模型 | 'crystal' 原子排列 / 晶体结构
+let molViewMode = 'mol'; // 'mol' 球棍模型 | 'crystal' 晶体排列 | '2d' 2D结构式（保留元素符号）
+let molDrawMode = '3d';  // '3d' 立体投影 | '2d' 平面结构式；与 molViewMode 一起决定画什么
 
 function atomColor(el) { return ATOM_COLORS[el] || '#b8bcc4'; }
 function atomRadius(el) { return ATOM_RADII[el] || 0.44; }
+
+/* ============ 2D 结构式渲染（保留元素符号） ============
+   把分子的 3D 坐标压到 2D：默认取 xy 平面（多数有机分子本身是平面布局）；
+   若 xy 投影导致原子标记大量重叠，则自动在 xy / xz / yz 三个投影里
+   选"标记间距最大"的一个，保证结构式清晰。
+   与键线式不同：这里保留每个元素符号（含 H），更好懂。 */
+function pick2DProjection(atoms) {
+  const planes = [['x','y'],['x','z'],['y','z']];
+  let best = planes[0], bestScore = -1;
+  for (const [ax, ay] of planes) {
+    let minD = 1e9, n = atoms.length;
+    for (let i = 0; i < n; i++) for (let j = i+1; j < n; j++) {
+      const d = Math.hypot(atoms[i][ax]-atoms[j][ax], atoms[i][ay]-atoms[j][ay]);
+      if (d < minD) minD = d;
+    }
+    if (minD > bestScore) { bestScore = minD; best = [ax, ay]; }
+  }
+  return best;
+}
+
+function drawMol2D(st, ctx) {
+  if (!st.atoms.length || st.w < 10) return;
+  const ccx = st.w/2, ccy = st.h/2;
+  const [ax, ay] = st.proj2d || ['x','y'];
+
+  // 投影 + 自适应缩放（按投影后的实际跨度铺满画布）
+  const raw = st.atoms.map(a => ({ el:a.el, color:a.color, x:a[ax], y:a[ay] }));
+  let minX=1e9,maxX=-1e9,minY=1e9,maxY=-1e9;
+  raw.forEach(p => { minX=Math.min(minX,p.x); maxX=Math.max(maxX,p.x); minY=Math.min(minY,p.y); maxY=Math.max(maxY,p.y); });
+  const spanX = Math.max(maxX-minX, 0.1), spanY = Math.max(maxY-minY, 0.1);
+  const fit = Math.min((st.w*0.82)/spanX, (st.h*0.68)/spanY);
+  const labelFont = Math.max(11, Math.min(16, fit * 0.16));
+  const rLabel = Math.max(9, labelFont * 0.80);
+  const pts = raw.map(p => ({ ...p, sx: ccx + (p.x-(minX+maxX)/2)*fit, sy: ccy - (p.y-(minY+maxY)/2)*fit }));
+
+  // 画键（单/双/三键），从标签圆边缘出发，不压住元素符号
+  st.bonds.forEach(b => {
+    const p1 = pts[b[0]], p2 = pts[b[1]];
+    if (!p1 || !p2) return;
+    const dx = p2.sx-p1.sx, dy = p2.sy-p1.sy;
+    const len = Math.hypot(dx,dy) || 1;
+    const ux = dx/len, uy = dy/len;
+    const ox = -uy, oy = ux;
+    const x1 = p1.sx + ux*(rLabel+1), y1 = p1.sy + uy*(rLabel+1);
+    const x2 = p2.sx - ux*(rLabel+1), y2 = p2.sy - uy*(rLabel+1);
+    const order = Math.min(b[2]||1, 3);
+    ctx.save();
+    if (b[3]==='dash') ctx.setLineDash([3,3]);
+    ctx.strokeStyle = 'rgba(160,170,190,0.95)';
+    ctx.lineWidth = Math.max(1.4, Math.min(2.6, fit*0.013));
+    ctx.lineCap = 'round';
+    const gap = Math.max(2.5, Math.min(5, fit*0.022));
+    const offsets = order===1 ? [0] : order===2 ? [-gap/2, gap/2] : [-gap, 0, gap];
+    offsets.forEach(off => {
+      ctx.beginPath();
+      ctx.moveTo(x1+ox*off, y1+oy*off);
+      ctx.lineTo(x2+ox*off, y2+oy*off);
+      ctx.stroke();
+    });
+    ctx.restore();
+  });
+
+  // 画元素符号：CPK 配色实心圆 + 高对比文字
+  pts.forEach(p => {
+    ctx.beginPath();
+    ctx.arc(p.sx, p.sy, rLabel, 0, Math.PI*2);
+    ctx.fillStyle = p.color || '#b8bcc4';
+    ctx.fill();
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+    ctx.stroke();
+    const [rr,gg,bb] = hexRGB(p.color || '#b8bcc4');
+    const lum = rr*0.299 + gg*0.587 + bb*0.114;
+    ctx.fillStyle = lum > 150 ? '#161a22' : '#ffffff';
+    ctx.font = `600 ${labelFont}px -apple-system, system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(p.el, p.sx, p.sy + 0.5);
+  });
+
+  // 画布底部标注结构简式
+  if (st.condensed) {
+    ctx.save();
+    ctx.font = '500 13px -apple-system, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    const label = t('结构简式','Condensed') + '  ' + st.condensed;
+    const tw = ctx.measureText(label).width;
+    ctx.fillStyle = 'rgba(10,16,30,0.55)';
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(ccx-tw/2-10, st.h-32, tw+20, 24, 12);
+    else ctx.rect(ccx-tw/2-10, st.h-32, tw+20, 24);
+    ctx.fill();
+    ctx.fillStyle = '#9fd8ff';
+    ctx.fillText(label, ccx, st.h-14);
+    ctx.restore();
+  }
+}
+
+/* 生成结构简式（如 CH₃CH₂OH）。
+   优先：若分子式本身已是结构简式写法（如 CH₃COOH、C₂H₅OH、Ca(OH)₂），直接展示。
+   否则：以重原子为节点建图，找最长链；每个原子的 H 数用「化合价 − 已连重原子数」
+   推算（而非数模型里的 H——模型常是省略氢的示意，直接数会偏少）；支链入括号。
+   环状/单原子/离子晶体回退到分子式。 */
+function molCondensedFormula(mol) {
+  const formula = mol.formula || '';
+  const atoms = mol.atoms || [];
+  const bonds = mol.bonds || [];
+  const n = atoms.length;
+  if (!n) return formula;
+
+  // 1) 分子式本身已是结构简式（含括号/·，或同一元素重复出现）→ 直接展示
+  const subChars = '₀₁₂₃₄₅₆₇₈₉';
+  const tokens = formula.replace(/[₀-₉n]/g, '').match(/[A-Z][a-z]?/g) || [];
+  const elemCount = {};
+  tokens.forEach(e => elemCount[e] = (elemCount[e]||0)+1);
+  // 分子式本身就是结构简式，或过于简单（≤3原子）无需再推：直接展示，避免算法误判
+  const singleElement = Object.keys(elemCount).length === 1;
+  const alreadyStructural = formula.includes('(') || formula.includes('·') ||
+    Object.values(elemCount).some(c => c >= 2) || singleElement || n <= 3;
+  if (alreadyStructural) return formula;
+
+  // 2) 建重原子图，统计每个原子已连接的重原子数
+  const heavyAdj = Array.from({length:n}, () => []);
+  const bondValence = new Array(n).fill(0); // 已用化合价（按键级累加）
+  const hSeenCount = new Array(n).fill(0);  // 模型里已画出的 H 数
+  bonds.forEach(b => {
+    const i=b[0], j=b[1], order=Math.min(b[2]||1,3);
+    if (i<0||j<0||i>=n||j>=n) return;
+    if (atoms[i].el==='H') { hSeenCount[j] += order; bondValence[j] += order; return; }
+    if (atoms[j].el==='H') { hSeenCount[i] += order; bondValence[i] += order; return; }
+    heavyAdj[i].push(j); heavyAdj[j].push(i);
+    bondValence[i] += order; bondValence[j] += order;
+  });
+  const valence = { C:4, N:3, O:2, S:2, P:3, B:3, Si:4, F:1, Cl:1, Br:1, I:1 };
+  const sub = d => subChars[d] !== undefined ? subChars[d] : String(d);
+  const subNum = k => String(k).split('').map(c=>sub(+c)).join('');
+  // H 数 = 常见化合价 − 已连重原子数；不在表内的元素（离子/金属）不算 H
+  const hOf = i => {
+    const v = valence[atoms[i].el];
+    if (v === undefined) return 0;
+    // 模型里若已画出 H，直接数（示意模型通常画全了 H）；否则按剩余化合价推算
+    if (hSeenCount[i] > 0) return hSeenCount[i];
+    return Math.max(0, v - bondValence[i]);
+  };
+  const atomStr = i => atoms[i].el + (hOf(i)>0 ? 'H'+(hOf(i)>1?subNum(hOf(i)):'') : '');
+  const heavy = i => atoms[i].el !== 'H';
+  const heavyIdx = [];
+  for (let i=0;i<n;i++) if (heavy(i)) heavyIdx.push(i);
+  if (!heavyIdx.length) return formula;
+  if (heavyIdx.length===1 && heavyAdj[heavyIdx[0]].length===0) return atomStr(heavyIdx[0])||formula;
+
+  // 3) 找最长重原子链
+  let chain = [];
+  const dfs = (start) => {
+    const seen = new Set([start]);
+    const walk = (cur, path) => {
+      if (path.length > chain.length) chain = path.slice();
+      heavyAdj[cur].forEach(nb => { if (heavy(nb) && !seen.has(nb)) { seen.add(nb); walk(nb, [...path, nb]); seen.delete(nb); } });
+    };
+    walk(start, [start]);
+  };
+  heavyIdx.forEach(dfs);
+  if (!chain.length) return formula;
+  const head=chain[0], tail=chain[chain.length-1];
+  // 环状 → 回退分子式（避免把环画成链）
+  if (chain.length>2 && heavyAdj[head].includes(tail)) return formula;
+  const inChain = new Set(chain);
+  let out = '';
+  chain.forEach(i => {
+    out += atomStr(i);
+    heavyAdj[i].forEach(nb => { if (!inChain.has(nb)) out += '('+atomStr(nb)+')'; });
+  });
+  if (!out) return formula;
+  // 安全阀：若生成结果与分子式的元素总数对不上（示意模型省略了原子），
+  // 回退到分子式，绝不展示一个化学上错误的结构简式。
+  const countOf = str => {
+    const c = {};
+    const re = /([A-Z][a-z]?)([₀-₉]*)/g;
+    let m;
+    while ((m = re.exec(str))) {
+      const e = m[1];
+      const digits = m[2];
+      let k = 1;
+      if (digits) k = parseInt(digits.split('').map(d => '₀₁₂₃₄₅₆₇₈₉'.indexOf(d)).join(''), 10) || 1;
+      c[e] = (c[e]||0) + k;
+    }
+    return c;
+  };
+  const want = countOf(formula), got = countOf(out);
+  for (const e of Object.keys(want)) if ((got[e]||0) !== want[e]) return formula;
+  for (const e of Object.keys(got)) if ((want[e]||0) !== got[e]) return formula;
+  return out;
+}
 
 // 把一组原子（+可选的晶胞框）居中并归一化，载入当前场景
 function loadMolScene(st, mode) {
@@ -61,6 +256,11 @@ function loadMolScene(st, mode) {
   st.motion = motion;
   st.atomScale = (st.atoms.length > 70) ? 0.52 : ((st.atoms.length > 30) ? 0.68 : 0.85);
   st.zoom = 1;
+  // 2D 结构式：选最佳投影平面 + 生成结构简式（晶体视图不生成）
+  if (st.atoms.length && mode !== 'crystal') {
+    st.proj2d = pick2DProjection(st.atoms);
+    st.condensed = molCondensedFormula(mol);
+  } else { st.proj2d = ['x','y']; st.condensed = ''; }
 }
 
 // 底部说明卡：两种视图各一套内容
@@ -81,6 +281,7 @@ function renderMolInfo(mol, mode) {
     boxEl.innerHTML = `
       <div class="sci-title">${molName(mol)}<span class="badge">${t('分子','Molecule')}</span></div>
       <div class="plain">${t('分子式','Formula')}：<b>${mol.formula}</b>　·　${t('分类','Category')}：${molCat(mol.cat)}</div>
+      ${molDrawMode==='2d' ? `<div class="plain">${t('结构简式','Condensed')}：<b>${molCondensedFormula(mol)}</b></div>` : ''}
       ${moleculeImgHTML(mol)}
       <div class="detail">${describeMolecule(mol)}</div>
       <div class="facts">💡 ${t('点上方「晶体排列」，可以看到这种物质内部原子（或分子）是怎么整齐堆在一起的，比如金刚石的网状结构。',
@@ -92,6 +293,9 @@ function renderMolInfo(mol, mode) {
 // 启动分子 3D 视图（可切到"晶体排列"视图）
 function startMoleculeView(mol, mode) {
   if (mode) molViewMode = mode;
+  // 每次进入分子视图默认回到 3D，避免上一个分子的 2D 状态残留
+  if (mode !== '2d') molDrawMode = '3d';
+  else molDrawMode = '2d';
   const zv = document.getElementById('zoom-view');
   zv.innerHTML = `
     <div class="zoom-top">
@@ -100,8 +304,9 @@ function startMoleculeView(mol, mode) {
         <div class="t2 formula-tag">${mol.formula}</div>
       </div>
       <div class="model-toggle" id="mol-view-toggle">
-        <div class="mt-opt${molViewMode === 'mol' ? ' on' : ''}" data-mode="mol">${t('分子模型','Ball-stick')}</div>
-        <div class="mt-opt${molViewMode === 'crystal' ? ' on' : ''}" data-mode="crystal">${t('晶体排列','Crystal')}</div>
+        <div class="mt-opt${molDrawMode === '2d' ? ' on' : ''}" data-mode="2d">${t('2D结构','2D')}</div>
+        <div class="mt-opt${molDrawMode === '3d' && molViewMode === 'mol' ? ' on' : ''}" data-mode="mol">${t('3D球棍','3D')}</div>
+        <div class="mt-opt${molDrawMode === '3d' && molViewMode === 'crystal' ? ' on' : ''}" data-mode="crystal">${t('晶体排列','Crystal')}</div>
       </div>
     </div>
     <div id="canvas-wrap"><canvas id="mol-canvas"></canvas></div>
@@ -115,7 +320,7 @@ function startMoleculeView(mol, mode) {
   // ---------- 状态 ----------
   const st = {
     canvas, ctx: canvas.getContext('2d'),
-    mol, mode: molViewMode,
+    mol, mode: (molDrawMode === '2d') ? 'mol' : molViewMode,
     rotX: 0.35, rotY: 0.65,   // 初始视角
     zoom: 1,
     auto: true,
@@ -134,13 +339,21 @@ function startMoleculeView(mol, mode) {
   if (tg) {
     tg.querySelectorAll('.mt-opt').forEach(opt => {
       opt.addEventListener('click', () => {
-        const m = opt.dataset.mode;
-        if (m === st.mode) return;
-        st.mode = m;
-        molViewMode = m;
+        const m = opt.dataset.mode; // '2d' | 'mol' | 'crystal'
+        if (m === '2d') {
+          molDrawMode = '2d';
+        } else {
+          molDrawMode = '3d';
+          molViewMode = m;
+        }
+        st.mode = (m === '2d') ? 'mol' : m;
         tg.querySelectorAll('.mt-opt').forEach(o => o.classList.toggle('on', o.dataset.mode === m));
-        loadMolScene(st, m);
-        renderMolInfo(mol, m);
+        loadMolScene(st, st.mode);
+        renderMolInfo(mol, st.mode);
+        const hint = document.querySelector('#zoom-view .bottom-hint');
+        if (hint) hint.textContent = (molDrawMode === '2d')
+          ? t('双指缩放 · 保留元素符号，键线表示单/双/三键','Pinch to zoom · symbols kept, lines show bond order')
+          : t('单指拖动旋转 · 双指缩放','Drag to rotate · pinch to zoom');
       });
     });
   }
@@ -206,6 +419,12 @@ function startMoleculeView(mol, mode) {
     if (st.auto && Date.now()-st.lastTouch > 2500) st.rotY += 0.007;
 
     ctx.clearRect(0,0,st.w,st.h);
+
+    // 2D 结构式：画平面结构，跳过 3D 旋转与动画
+    if (molDrawMode === '2d') {
+      drawMol2D(st, ctx);
+      return;
+    }
 
     // 中心 + 投影尺度
     const ccx = st.w/2, ccy = st.h/2;

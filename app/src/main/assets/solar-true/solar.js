@@ -1599,20 +1599,20 @@ function startSolarCanvas(selectedName) {
   /* 视图重建时 LOOK 是新的，云图开着的话要重新套一遍 */
   if (window.EarthLive) window.EarthLive.reapply();
   const MOON_LOOK = {
-    '月球': { tex:'moon', tilt:0.12 }, '木卫一': { tex:'io', tilt:0 },
-    '木卫二': { tex:'europa', tilt:0 }, '木卫三': { tex:'ganymede', tilt:0 },
-    '木卫四': { tex:'callisto', tilt:0 }, '土卫六': { tex:'titan', tilt:0 },
-    '海卫一': { tex:'triton', tilt:0 }, '火卫一': { tex:'moon', tilt:0 },
-    '火卫二': { tex:'moon', tilt:0 }, '天卫三': { tex:'europa', tilt:0 },
+    '月球': { tex:'sat_moon', tilt:0.12 }, '木卫一': { tex:'sat_io', tilt:0 },
+    '木卫二': { tex:'sat_europa', tilt:0 }, '木卫三': { tex:'sat_ganymede', tilt:0 },
+    '木卫四': { tex:'sat_callisto', tilt:0 }, '土卫六': { tex:'sat_titan', tilt:0 },
+    '海卫一': { tex:'sat_triton', tilt:0 }, '火卫一': { tex:'sat_phobos', tilt:0 },
+    '火卫二': { tex:'sat_deimos', tilt:0 }, '天卫三': { tex:'sat_titania', tilt:0 },
     /* 新补的卫星没有单独贴图，复用最接近的那张（冰质小卫星偏白，岩石质偏灰） */
-    '木卫五': { tex:'io', tilt:0 },
-    '土卫一': { tex:'moon', tilt:0 }, '土卫二': { tex:'europa', tilt:0 },
-    '土卫三': { tex:'europa', tilt:0 }, '土卫四': { tex:'moon', tilt:0 },
-    '土卫五': { tex:'moon', tilt:0 }, '土卫七': { tex:'moon', tilt:0 },
-    '土卫八': { tex:'moon', tilt:0 },
-    '天卫五': { tex:'europa', tilt:0 }, '天卫一': { tex:'europa', tilt:0 },
-    '天卫二': { tex:'moon', tilt:0 }, '天卫四': { tex:'moon', tilt:0 },
-    '海卫八': { tex:'moon', tilt:0 }, '海卫二': { tex:'moon', tilt:0 }
+    '木卫五': { tex:'sat_amalthea', tilt:0 },
+    '土卫一': { tex:'sat_mimas', tilt:0 }, '土卫二': { tex:'sat_enceladus', tilt:0 },
+    '土卫三': { tex:'sat_tethys', tilt:0 }, '土卫四': { tex:'sat_dione', tilt:0 },
+    '土卫五': { tex:'sat_rhea', tilt:0 }, '土卫七': { tex:'sat_hyperion', tilt:0 },
+    '土卫八': { tex:'sat_iapetus', tilt:0 },
+    '天卫五': { tex:'sat_miranda', tilt:0 }, '天卫一': { tex:'sat_ariel', tilt:0 },
+    '天卫二': { tex:'sat_umbriel', tilt:0 }, '天卫四': { tex:'sat_oberon', tilt:0 },
+    '海卫八': { tex:'sat_proteus', tilt:0 }, '海卫二': { tex:'p_nereid', tilt:0 }
   };
   /* ar = 真实轨道半长轴（单位：行星半径），mr = 卫星半径 / 行星半径
      P = 真实恒星周期（天）

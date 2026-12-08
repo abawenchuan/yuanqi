@@ -62,7 +62,7 @@ function tvDay() { return nowDay() + (tvRate ? tvExtra : 0); }
 const TV_MOONS = {
   /* 月球：等距圆柱贴图的 0° 经线不在图像正中，直接铺上去会锁成「背面朝人」（全是环形山）。
      spin0 = 逐档截图比对出来的零点校正（0.42 时正对 Mare Imbrium / Serenitatis 那片月海） */
-  '地球': [{ n: '月球', e: 'MOON', ar: 60.3, mr: 0.273, P: 27.321582, L0: 218.316, w: 83.23, e2: 0.0554, c: '#cfcfcf', tex: 'moon', spin0: 0.42 }],
+  '地球': [{ n: '月球', e: 'MOON', ar: 60.3, mr: 0.273, P: 27.321582, L0: 218.316, w: 83.23, e2: 0.0554, c: '#cfcfcf', tex: 'sat_moon', spin0: 0.42 }],
   '火星': [{ n: '火卫一', e: 'PHOBOS', ar: 2.76, mr: 0.0035, P: 0.318910, L0: 215.2, w: 25.5, e2: 0.015, c: '#b8a98f', tex: 'sat_phobos', bright: 1.30 },
            { n: '火卫二', e: 'DEIMOS', ar: 6.92, mr: 0.0020, P: 1.262441, L0: 259.3, w: 54.3, e2: 0.0002, c: '#a89880', tex: 'sat_deimos' }],
   '木星': [{ n: '木卫五', e: 'AMALTHEA', ar: 2.54, mr: 0.0012, P: 0.498179, L0: 143.0, w: 130.0, e2: 0.0032, c: '#a8896f', tex: 'sat_amalthea' },
@@ -77,7 +77,7 @@ const TV_MOONS = {
            { n: '土卫三', e: 'TETHYS', ar: 4.89, mr: 0.0088, P: 1.887802, L0: 285.3, w: 222.0, e2: 0.0001, c: '#d8dde1', tex: 'sat_tethys', bright: 1.20 },
            { n: '土卫四', e: 'DIONE', ar: 6.26, mr: 0.0093, P: 2.736915, L0: 254.7, w: 341.0, e2: 0.0022, c: '#cbd0d5', tex: 'sat_dione', bright: 1.14 },
            { n: '土卫五', e: 'RHEA', ar: 8.74, mr: 0.0127, P: 4.517500, L0: 359.2, w: 20.0, e2: 0.0010, c: '#c4c8cd', tex: 'sat_rhea', bright: 1.10 },
-           { n: '土卫六', e: 'TITAN', ar: 20.27, mr: 0.0427, P: 15.945448, L0: 11.902, w: 208.592, e2: 0.029, c: '#d8a860', tex: 'titan' },
+           { n: '土卫六', e: 'TITAN', ar: 20.27, mr: 0.0427, P: 15.945448, L0: 11.902, w: 208.592, e2: 0.029, c: '#d8a860', tex: 'sat_titan', bright: 1.10 },
            { n: '土卫七', e: 'HYPERION', ar: 24.58, mr: 0.0022, P: 21.276609, L0: 191.6, w: 60.0, e2: 0.1230, c: '#a89b86', tex: 'sat_hyperion' },
            { n: '土卫八', e: 'IAPETUS', ar: 59.09, mr: 0.0122, P: 79.3215, L0: 275.9, w: 250.0, e2: 0.0286, c: '#8b8175', tex: 'sat_iapetus', bright: 1.14 }],
   /* 天卫的全球图只有南半球有实拍（Voyager 2 1986 年飞掠时太阳照南半球），
@@ -832,6 +832,13 @@ function tvBoostTex(key, css) {
 const TV_PROC_LRU = [];
 function tvEnsureProcTex(m) {
   const key = m.tex;
+  /* 海卫二用预置的模糊近似图（satmaps.js 里的 p_nereid）：
+     它已在共享图库中，不要再运行时生成一份锐利的程序化图覆盖掉 —— 
+     模糊本身就是「非实测」的诚实表达。 */
+  if (key === 'p_nereid' && SOLAR_TEXTURES[key] && !TV_PROC_READY[key]) {
+    TV_PROC_READY[key] = true;
+    return true;
+  }
   if (!key || TV_PROC_READY[key]) return TV_PROC_READY[key] || false;
   const cfg = TV_PROC[m.e] || { craters: 80, big: 0.18, contrast: 0.8 };
   try {
