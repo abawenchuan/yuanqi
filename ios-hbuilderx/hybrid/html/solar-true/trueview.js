@@ -102,6 +102,8 @@ const TV_MOONS = {
 
 /* 卫星名 → { m, parent }；顺带算出每颗的真实半径 */
 const TV_MOON_OF = {};
+/* 只有旅行者号单面/局部照片的卫星：正面是真实影像，未拍到的部分做了模糊处理 */
+const TV_PARTIAL_MOONS = new Set(['天卫五','天卫一','天卫二','天卫三','天卫四','海卫一']);
 Object.keys(TV_MOONS).forEach(pn => {
   TV_MOONS[pn].forEach(m => {
     m.rKm = m.mr * TV_R[pn];
@@ -1847,7 +1849,8 @@ function openTrueView() {
           <span>${t('绕', 'Orbits')} ${t(mi.parent, TV_P_EN[mi.parent] || mi.parent)} <b>${tvFmtKm(st.dist)}</b>（${(st.dist / pr).toFixed(1)} ${t('倍行星半径', '× planet radii')}）</span>
           <span>${t('公转', 'Period')} <b>${period}</b>${m.retro ? ' · <b>' + t('逆行', 'retrograde') + '</b>' : ''}</span>
         </div>
-        ${String(m.tex || '').indexOf('p_') !== 0 ? '' : '<div class="ti-fact ti-warn">' + t('这颗卫星还没有完整的全球影像（探测器只拍到过部分区域），表面的坑洼是按已知地形特征推演出来的近似。手指拨动可以看各个角度，但看到的细节不是实测。', 'No complete global image exists for this moon — the surface is a procedural approximation from known terrain. You can still spin it, but the details are not real imagery.') + '</div>'}`;
+        ${String(m.tex || '').indexOf('p_') !== 0 ? '' : '<div class="ti-fact ti-warn">' + t('这颗卫星还没有完整的全球影像（探测器只拍到过部分区域），表面的坑洼是按已知地形特征推演出来的近似。手指拨动可以看各个角度，但看到的细节不是实测。', 'No complete global image exists for this moon — the surface is a procedural approximation from known terrain. You can still spin it, but the details are not real imagery.') + '</div>'}
+        ${TV_PARTIAL_MOONS.has(m.n) ? '<div class="ti-fact ti-warn">' + t('这颗卫星目前只有探测器拍到的部分照片，正面清晰区域是真实影像，其余没拍到的部分做了模糊处理。', 'Only partial photos of this moon exist. The clear front is real imagery; the unseen parts are shown blurred.') + '</div>' : ''}`;
       tvInfoShown(true);
       return;
     }
