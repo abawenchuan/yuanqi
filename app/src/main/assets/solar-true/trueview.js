@@ -1196,6 +1196,10 @@ function openTrueView() {
      星星不是画上去的装饰点：坐标来自真实星表，投影是刚性旋转（恒星在无穷远，
      不存在视差），会动的只有两件事 —— 镜头转动，和地球自转 15.041°/时。 */
   let tvGlowPoint = null, tvSkyVis = 0, tvSkyBandN = 0;
+  let tvStarHits = [];   // 可点击恒星快照：[{sx,sy,mag,idx}]，每帧重建，只收亮于 4.5 等的星
+  let tvDeepHits = [];   // 深空天体快照：[{sx,sy,idx}]
+  let tvDeepOn = true;   // 深空天体图层开关
+  let tvMotion = false;  // 手势中：暗星降采样，省去每帧数千次投影
 
   /* 天球角度 = 恒星时。没有「固定星空」这个选项了 —— 星空本来就在随地球转，
      允许把它冻住只会让人以为星表算错了。 */
@@ -1275,9 +1279,14 @@ function openTrueView() {
     ctx.restore();
     ctx.globalAlpha = 1;
 
-    /* --- 恒星（真实星表 + 统计暗星），刚性投影 --- */
+    /* --- 恒星（真实星表），刚性投影 ---
+       拖动/捏合时跳过 5.5 等以下的暗星：运动时肉眼分辨不出它们，
+       却要逐颗投影+填充 8000 多次。静止帧全画，保证星空密度真实。 */
+    const magCut = tvMotion ? 5.5 : 99;
     let vis = 0;
+    tvStarHits = [];
     for (let i = 0; i < SKY.n; i++) {
+      if (SKY.m[i] > magCut) continue;
       const sx0 = SKY.x[i], sy0 = SKY.y[i], sz0 = SKY.z[i];
       const x0 = m0 * sx0 + m1 * sy0 + m2 * sz0;
       const y0 = m3 * sx0 + m4 * sy0 + m5 * sz0;
@@ -1290,6 +1299,8 @@ function openTrueView() {
       vis++;
 
       const mg = SKY.m[i];
+      /* 可点击星：亮于 4.5 等、点在屏内的才收（约几百颗，内存无压力） */
+      if (mg <= 4.5) tvStarHits.push({ sx: px, sy: py, mag: mg, idx: i });
       const rr = tvStarR(mg, k);
       /* 亮度：把 6 个星等的动态范围压进屏幕（真按亮度比，暗星会完全看不见） */
       const al = Math.min(1, 0.56 + 0.44 * Math.pow(10, -0.13 * (mg > 0 ? mg : 0)));
@@ -1312,6 +1323,45 @@ function openTrueView() {
     }
     tvSkyVis = vis;
     ctx.globalAlpha = 1;
+
+    /* --- 深空天体：真实坐标的河外星系/星云/星团，柔光斑按视直径画 --- */
+    tvDeepHits = [];
+    if (tvDeepOn && typeof DEEP_SKY !== 'undefined') {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < DEEP_SKY.length; i++) {
+        const d = DEEP_SKY[i], v = d.v;
+        const x0 = m0 * v[0] + m1 * v[1] + m2 * v[2];
+        const y0 = m3 * v[0] + m4 * v[1] + m5 * v[2];
+        const z0 = m6 * v[0] + m7 * v[1] + m8 * v[2];
+        const zc = x0 * fx + y0 * fy + z0 * fz;
+        if (zc <= 0.02) continue;
+        const px = cx + focal * (x0 * rx + z0 * rz) / zc;
+        const py = cy - focal * (x0 * ux + y0 * uy + z0 * uz) / zc;
+        /* 视直径(角分) → 屏幕像素；角很小，用 tan≈角度 */
+        const rad = d.size / 60 * Math.PI / 180;
+        const scr = Math.max(10, Math.min(H * 0.7, focal * rad / 2));
+        if (px < -scr || px > W + scr || py < -scr || py > H + scr) continue;
+        tvDeepHits.push({ sx: px, sy: py, idx: i, r: Math.max(12, Math.min(scr, 30)) });
+        const isGal = d.type === 'galaxy';
+        const g = ctx.createRadialGradient(px, py, 0, px, py, scr);
+        g.addColorStop(0, isGal ? 'rgba(230,238,255,0.42)' : 'rgba(255,220,200,0.40)');
+        g.addColorStop(0.35, isGal ? 'rgba(180,200,255,0.16)' : 'rgba(255,170,150,0.14)');
+        g.addColorStop(1, 'rgba(120,150,220,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(px, py, scr, 0, TV_TAU);
+        ctx.fill();
+        /* 亮核 */
+        if (scr > 18) {
+          ctx.fillStyle = isGal ? 'rgba(255,255,255,0.30)' : 'rgba(255,240,220,0.28)';
+          ctx.beginPath();
+          ctx.arc(px, py, Math.max(2, scr * 0.12), 0, TV_TAU);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
 
     const vg = ctx.createRadialGradient(cx, cy, Math.min(W, H) * 0.34, cx, cy, Math.max(W, H) * 0.78);
     vg.addColorStop(0, 'rgba(0,0,0,0)');
@@ -1796,6 +1846,72 @@ function openTrueView() {
       ${(TV_MOONS[p.name] || []).length ? '<div class="ti-moons"><span class="ti-mlabel">' + t('卫星', 'Moons') + ' ' + TV_MOONS[p.name].length + t(' 颗', '') + '</span>' + TV_MOONS[p.name].map(moonBtn).join('') + '<span class="ti-moon ti-sys" onclick="tvMoonSys(\'' + p.name + '\')">' + t('看整圈轨道 ›', 'Whole orbit ›') + '</span></div>' : ''}`;
     tvInfoShown(true);
   }
+  /* 点击深空天体：显示真实数据 */
+  function tvShowDeep(idx) {
+    if (typeof DEEP_SKY === 'undefined') return;
+    const d = DEEP_SKY[idx];
+    const typeName = d.type === 'galaxy' ? t('河外星系', 'Galaxy') :
+                     d.type === 'nebula' ? t('星云', 'Nebula') : t('星团', 'Cluster');
+    const ly = d.ly >= 10000 ? (d.ly / 10000).toFixed(1) + t(' 万光年', '0k ly') :
+               d.ly >= 1000 ? (d.ly / 1000).toFixed(2) + t(' 千光年', 'k ly') :
+               Math.round(d.ly) + t(' 光年', ' ly');
+    infoBox.innerHTML = `
+      <div class="ti-head"><span class="ti-name" style="color:${d.c}">${t(d.n, d.en)}</span>
+        <span class="ti-close" onclick="tvClearFocus()">✕</span></div>
+      <div class="ti-row">
+        <span>${t('编号', 'Catalog')} <b>${d.id}</b> · ${typeName}</span>
+        <span>${t('距离', 'Distance')} <b>${ly}</b></span>
+        <span>${t('视星等', 'Magnitude')} <b>${d.mag.toFixed(1)}</b></span>
+        <span>${t('视直径', 'Apparent size')} <b>${d.size}′</b></span>
+      </div>
+      <div class="ti-moons"><span class="ti-mlabel">${t(d.fact, d.fact)}</span></div>`;
+    tvInfoShown(true);
+  }
+
+  /* 点击恒星：从 SKY 索引读出真实数据，显示距离与光行时。
+     光行时 = 距离(pc) × 3.26156 光年 —— 我们看到的是它几年前的样子。 */
+  function tvShowStar(idx) {
+    const pc = SKY.dist ? SKY.dist[idx] : 0;
+    const mag = SKY.m[idx];
+    const bv = SKY.bv[idx];
+    const isBright = idx < SKY.bright;
+    /* 目视星等 → 肉眼可见性 */
+    const vis = mag <= 6.5 ? (mag <= 2 ? t('夜空中最亮的一批', 'Among the brightest') :
+                             mag <= 4 ? t('城市郊区可见', 'Visible from suburbs') :
+                             t('暗夜可见', 'Dark-sky visible')) : t('需望远镜', 'Telescope needed');
+    /* 色指数 → 表面温度（近似） */
+    const bvt = bv < 0 ? t('蓝白 · 高温', 'Blue-white · hot') :
+                bv < 0.4 ? t('白色', 'White') :
+                bv < 0.8 ? t('黄白', 'Yellow-white') :
+                bv < 1.2 ? t('橙黄', 'Orange') : t('橙红 · 低温', 'Orange-red · cool');
+    let dLine = '';
+    if (pc > 0) {
+      const ly = pc * 3.26156;
+      dLine = `<span>${t('距离', 'Distance')} <b>${ly >= 1000 ? Math.round(ly).toLocaleString() : ly.toFixed(1)} ${t('光年', 'ly')}</b></span>
+               <span>${t('光行时', 'Light travel')} <b>${ly >= 1 ? ly.toFixed(ly >= 100 ? 0 : 1) + t(' 年', ' yr') : (ly * 365.25).toFixed(0) + t(' 天', ' d')}</b></span>`;
+    } else {
+      dLine = `<span>${t('距离', 'Distance')} <b>${t('尚未精确测定', 'Not precisely measured')}</b></span>`;
+    }
+    const bin = (typeof BINARY_STARS !== 'undefined') ? BINARY_STARS[idx] : null;
+    const binRow = bin ? `
+      <div class="ti-moons"><span class="ti-mlabel">${t('这是多星系统', 'Multiple star system')}</span>
+        <span class="ti-moon">${t(bin.sys, bin.en)} + ${t(bin.comp, bin.comp)}</span>
+        <span class="ti-moon">${t('角距', 'Separation')} ${bin.sep} · ${t('周期', 'Period')} ${bin.per} ${t('年', 'yr')}</span></div>
+      <div class="ti-moons"><span class="ti-mlabel">${t(bin.fact, bin.fact)}</span></div>` : '';
+    infoBox.innerHTML = `
+      <div class="ti-head"><span class="ti-name">${bin ? t(bin.sys, bin.en) : t('恒星', 'Star') + ' #' + (idx + 1)}</span>
+        <span class="ti-close" onclick="tvClearFocus()">✕</span></div>
+      <div class="ti-row">
+        ${dLine}
+        <span>${t('视星等', 'Magnitude')} <b>${mag.toFixed(2)}</b> · ${vis}</span>
+        <span>${t('色指数 B−V', 'B−V color')} <b>${bv.toFixed(2)}</b> · ${bvt}</span>
+        <span>${t('星表', 'Catalog')} <b>${isBright ? t('亮星表（手工精校）', 'Bright Star (curated)') : 'HYG v3.8'}</b></span>
+      </div>
+      ${binRow}
+      ${!bin ? `<div class="ti-moons"><span class="ti-mlabel">${pc > 0 ? t('真实恒星 · 星光走了 ', 'Real star · its light traveled ') + (pc * 3.26156 > 100 ? t('很久才到', 'a long way') : t('一段时间才到', 'for a while')) : t('真实天体 · 坐标来自星表', 'Real star · coordinates from catalog')}</span></div>` : ''}`;
+    tvInfoShown(true);
+  }
+
   /* 统一的「飞过去」：把该天体设为注视点、镜头转到向阳面、再拉近到能看清的距离。
      zoom = 镜头距离 / 天体半径。落点要「球占满屏宽又不切边」：
      焦距≈屏高，直径 = 2H/zoom → 行星 4.6 ≈ 0.95 屏宽；太阳更大，取 3.0。 */
@@ -1880,6 +1996,7 @@ function openTrueView() {
       rateDegPerHour: 360.98564736629 / 24,
       spin: true,
       catalog: SKY.bright,
+      realStars: SKY.real,
       total: SKY.n
     };
   };
@@ -1974,7 +2091,7 @@ function openTrueView() {
     try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
     lastInteract = Date.now();
     if (ptrs.size === 1) {
-      drag = true; pinching = false; poking = false;
+      drag = true; pinching = false; poking = false; tvMotion = true;
       gMode = (moveMode || e.button === 2 || e.shiftKey) ? 'pan' : 'rotate';
       /* 按在一颗球上 = 拨这颗球；按在空处 = 转镜头 */
       pokeName = gMode === 'rotate' ? pickPokeBody(p.x, p.y) : null;
@@ -1985,7 +2102,7 @@ function openTrueView() {
         name: L.name, type: L.type, rKm: L.rKm, hit: L.hit
       }));
     } else {
-      drag = false; pinching = true;
+      drag = false; pinching = true; tvMotion = true;
       gMode = moveMode ? 'pan' : 'rotate';   // 双指：默认转画面，开了「移动」才平移
       const g = twoFinger();
       gKind = null; gAccM = 0; gAccD = 0;
@@ -2066,7 +2183,7 @@ function openTrueView() {
          （触摸屏轻微抖动就会累加到十几像素，星球怎么点都点不中） */
       const tapDist = Math.hypot(lastX - downX, lastY - downY);
       const wasTap = gMode === 'rotate' && drag && tapDist < 16 && Date.now() - downT < 520;
-      drag = false; pinching = false; poking = false; pokeName = null;
+      drag = false; pinching = false; poking = false; pokeName = null; tvMotion = false;
       const px = downX, py = downY;
       lastInteract = Date.now();
       gMode = null;
@@ -2093,6 +2210,26 @@ function openTrueView() {
       if (best) {
         /* 点一下 = 认准这颗星球并拉近到能看清 —— 不是只弹个卡片 */
         tvFlyTo(best.name, best.type, best.rKm, best);
+      } else {
+        /* 先试深空天体（光斑热区大，优先于恒星） */
+        let dBest = null, dD = 1e9;
+        for (let i = 0; i < tvDeepHits.length; i++) {
+          const q = tvDeepHits[i];
+          const d = Math.hypot(px - q.sx, py - q.sy);
+          if (d < q.r && d < dD) { dD = d; dBest = q; }
+        }
+        if (dBest) {
+          tvShowDeep(dBest.idx);
+        } else {
+          /* 没点中深空天体 → 试试恒星（点星点弹真实数据卡） */
+          let sBest = null, sD = 12;   // 12px 热区
+          for (let i = 0; i < tvStarHits.length; i++) {
+            const q = tvStarHits[i];
+            const d = Math.hypot(px - q.sx, py - q.sy);
+            if (d < sD) { sD = d; sBest = q; }
+          }
+          if (sBest) tvShowStar(sBest.idx);
+        }
       }
       /* 点空白处保持原样：以前会把镜头拽回太阳，手一滑就像「跑掉了」 */
     } else {
@@ -2105,7 +2242,7 @@ function openTrueView() {
   canvas.addEventListener('pointerup', endPointer);
   canvas.addEventListener('pointercancel', e => {
     ptrs.delete(e.pointerId);
-    if (ptrs.size === 0) { drag = false; pinching = false; gMode = null; poking = false; pokeName = null; }
+    if (ptrs.size === 0) { drag = false; pinching = false; gMode = null; poking = false; pokeName = null; tvMotion = false; }
   });
 
   canvas.addEventListener('wheel', e => {

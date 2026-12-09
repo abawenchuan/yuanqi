@@ -158,25 +158,102 @@ const SKY_BRIGHT = [
   [17.7245,  4.567, 2.77, 1.17], [19.9219,  6.407, 3.71, 0.85], [ 7.8217,-37.097, 2.70,-0.15]
 ];
 
+/* 双星/多星系统：key = SKY_BRIGHT 中的索引（主星）。
+   数据：伴星名称、角距(角秒)、轨道周期(年)、伴星星等、类型与故事。
+   来源：Washington Double Star Catalog / SIMBAD。 */
+const BINARY_STARS = {
+  0:  { sys:'天狼星', en:'Sirius', comp:'天狼星 B（白矮星）', sep:'7.5″', per:'50.1',
+        cmag:8.4, type:'white dwarf',
+        fact:'天狼星 B 是一颗白矮星——太阳大小的恒星死后的残骸，密度每立方厘米约一吨。它在 1844 年通过引力扰动被发现，1862 年才亲眼看到。' },
+  2:  { sys:'南门二', en:'Alpha Centauri', comp:'比邻星（Proxima）', sep:'2.2°', per:'55万',
+        cmag:11.1, type:'red dwarf',
+        fact:'三合星系统。比邻星是距太阳最近的恒星（4.24 光年），一颗红矮星，2016 年发现它有行星「比邻星 b」位于宜居带。' },
+  5:  { sys:'五车二', en:'Capella', comp:'伴星对（两颗黄巨星）', sep:'0.05″', per:'104',
+        cmag:0.9, type:'giant pair',
+        fact:'肉眼看成一颗星，实际是两对黄巨星组成的四合星系统——每对都亮过太阳上百倍。' },
+  22: { sys:'北河二', en:'Castor', comp:'六合星系统', sep:'达 70″', per:'数百年',
+        cmag:2.0, type:'sextuple',
+        fact:'北河二是六颗星组成的系统——三对双星互相绕转。肉眼只看到一颗粒子，望远镜下才展开。' },
+  28: { sys:'参宿三', en:'Mintaka', comp:'伴星（主序星）', sep:'0.26″', per:'5.3',
+        cmag:6.3, type:'main sequence',
+        fact:'猎户座腰带最西边那颗，实际上是一对靠得很近的双星，还有一个更远的伴星。' },
+  43: { sys:'北极星', en:'Polaris', comp:'北极星 B（黄矮星）', sep:'18″', per:'约 4 万年',
+        cmag:8.2, type:'yellow dwarf',
+        fact:'北极星并非一颗：主星是造父变星，旁边还有两颗伴星。它离北天极只差 0.7°，几千年来一直是天然的指北星。' }
+};
+
+/* 深空天体：真实 J2000 坐标（肉眼/望远镜可见的河外星系、星云、星团）
+   数据：RA 小时、Dec 度、视星等、视直径(角分)、距离(光年)
+   来源：Messier catalog / NASA-IPAC / SIMBAD 公开数据 */
+const DEEP_SKY = (function () {
+  const raw = [
+    { n:'仙女座星系', en:'Andromeda Galaxy', id:'M31', ra:0.7123, dec:41.269, mag:3.44, size:178, ly:2540000, type:'galaxy', c:'#c8d8ff',
+      fact:'肉眼可见的最远天体。它正以每秒 110 公里朝银河系飞来，约 45 亿年后与银河系相撞。' },
+    { n:'三角座星系', en:'Triangulum Galaxy', id:'M33', ra:1.5641, dec:30.660, mag:5.72, size:73, ly:2730000, type:'galaxy', c:'#c0d0f5',
+      fact:'本星系群第三大星系。极暗夜肉眼勉强可见，双筒望远镜里是一团模糊的椭圆光斑。' },
+    { n:'猎户座大星云', en:'Orion Nebula', id:'M42', ra:5.5881, dec:-5.391, mag:4.0, size:85, ly:1344, type:'nebula', c:'#ff9fc8',
+      fact:'距离最近的恒星育婴室，肉眼在猎户座「腰带」下方能看到一团模糊的光。哈勃在这里拍到了数百颗新生恒星。' },
+    { n:'昴星团', en:'Pleiades', id:'M45', ra:3.7917, dec:24.117, mag:1.6, size:110, ly:444, type:'cluster', c:'#b8d4ff',
+      fact:'肉眼可见的「七姐妹」，实际有上千颗成员星。中国古称「昴宿」，日本叫「昴」（Subaru），车标六星就来自它。' },
+    { n:'半人马座ω', en:'Omega Centauri', id:'NGC 5139', ra:13.4465, dec:-47.479, mag:3.9, size:36, ly:15800, type:'cluster', c:'#ffe0a8',
+      fact:'银河系最大的球状星团，约 1000 万颗恒星挤在 150 光年直径内。它可能是一个被银河系吞并的矮星系的核心。' },
+    { n:'大麦哲伦云', en:'Large Magellanic Cloud', id:'LMC', ra:5.3923, dec:-69.756, mag:0.9, size:645, ly:163000, type:'galaxy', c:'#c8d8ff',
+      fact:'银河系最大的伴星系，南半球肉眼可见如一小片脱落的银河。1987 年超新星爆炸就发生在那里。' },
+    { n:'小麦哲伦云', en:'Small Magellanic Cloud', id:'SMC', ra:0.8791, dec:-72.829, mag:2.7, size:320, ly:200000, type:'galaxy', c:'#bcccf0',
+      fact:'银河系的另一个伴星系，与大麦哲伦云一起绕银河系转。南半球肉眼可见。' },
+    { n:'武仙座大球状星团', en:'Hercules Cluster', id:'M13', ra:16.6949, dec:36.461, mag:5.8, size:20, ly:22200, type:'cluster', c:'#ffe8b0',
+      fact:'北天最亮的球状星团，约 30 万颗恒星。1974 年阿雷西博信息就是朝它发出的。' },
+    { n:'礁湖星云', en:'Lagoon Nebula', id:'M8', ra:18.0606, dec:-24.387, mag:6.0, size:90, ly:4100, type:'nebula', c:'#ff9f9f',
+      fact:'人马座方向的发射星云，双筒望远镜里可见一团带核心的雾斑，附近有年轻的大质量恒星。' },
+    { n:'三叶星云', en:'Trifid Nebula', id:'M20', ra:18.0392, dec:-23.017, mag:6.3, size:28, ly:5200, type:'nebula', c:'#ffb0c0',
+      fact:'同时有发射、反射和暗星云三种成分，三条暗带把它切成三片叶子，因此得名。' },
+    { n:'球状星团 M15', en:'Globular Cluster M15', id:'M15', ra:21.4994, dec:12.167, mag:6.2, size:18, ly:33000, type:'cluster', c:'#ffe8b0',
+      fact:'最致密的球状星团之一，核心经历过「核塌缩」。哈勃在其中发现了行星状星云。' },
+    { n:'仙女座星云 M8', en:'Eagle Nebula', id:'M16', ra:18.3079, dec:-13.807, mag:6.0, size:35, ly:7000, type:'nebula', c:'#ffb0a8',
+      fact:'哈勃「创生之柱」就在这里——三根气尘柱里有正在形成的恒星。' }
+  ];
+  return raw.map(o => {
+    const A = o.ra * 15 * SKY_DEG, D = o.dec * SKY_DEG, cd = Math.cos(D);
+    o.v = eqToEcl([cd * Math.cos(A), cd * Math.sin(A), Math.sin(D)]);
+    return o;
+  });
+})();
+
 /* 北天极方向（app 坐标：x=春分点, y=黄北极, z=−Ye）—— 地球自转的轴 */
 const SKY_POLE = (function () {
   const ce = Math.cos(OBLIQ), se = Math.sin(OBLIQ);
   return [0, ce, -se];
 })();
 
-/* 整片天球：亮星（真实星表）+ 暗星（统计生成）+ 银道面采样点 */
+/* 整片天球：亮星（手工精校星表）+ 8728 颗 HYG 真实恒星 + 银道面采样点
+     天球上每一颗星都对应真实天体，不再是随机撒点。
+     HYG v3.8：Yale Bright Star + Hipparcos + Gliese 合并，视星等 ≤ 6.5（肉眼极限）。 */
 const SKY = (function () {
   let seed = 20261023;
   const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-  const ra = SKY_BRIGHT.length, NF = 6000, n = ra + NF;
+
+  /* stellar catalog：base64 → Float32Array，每颗 6 个 float（x,y,z,星等,B−V,距离pc） */
+  let catF = null, catN = 0;
+  try {
+    const b64 = (typeof window !== 'undefined' && window.STAR_CATALOG_B64) || '';
+    if (b64 && typeof atob === 'function') {
+      const bin = atob(b64), ab = new ArrayBuffer(bin.length), u8 = new Uint8Array(ab);
+      for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      catF = new Float32Array(ab);
+      catN = Math.floor(catF.length / 6);
+    }
+  } catch (e) { catF = null; catN = 0; }
+
+  const ra = SKY_BRIGHT.length, n = ra + catN;
   const x = new Float32Array(n), y = new Float32Array(n), z = new Float32Array(n);
-  const m = new Float32Array(n), bv = new Float32Array(n);
+  const m = new Float32Array(n), bv = new Float32Array(n), dist = new Float32Array(n);
   const put = (i, v) => { x[i] = v[0]; y[i] = v[1]; z[i] = v[2]; };
+  const bd = (typeof window !== 'undefined' && window.STAR_BRIGHT_DIST) || [];
   for (let i = 0; i < ra; i++) {
     const s = SKY_BRIGHT[i];
     const A = s[0] * 15 * SKY_DEG, D = s[1] * SKY_DEG, cd = Math.cos(D);
     put(i, eqToEcl([cd * Math.cos(A), cd * Math.sin(A), Math.sin(D)]));
-    m[i] = s[2]; bv[i] = s[3];
+    m[i] = s[2]; bv[i] = s[3]; dist[i] = bd[i] || 0;
   }
 
   /* 银道坐标系（J2000）：北银极 / 银心方向 → 基向量 */
@@ -186,15 +263,11 @@ const SKY = (function () {
   const Gx = [Math.cos(cD) * Math.cos(cA), Math.cos(cD) * Math.sin(cA), Math.sin(cD)];
   const Gy = [Gz[1] * Gx[2] - Gz[2] * Gx[1], Gz[2] * Gx[0] - Gz[0] * Gx[2], Gz[0] * Gx[1] - Gz[1] * Gx[0]];
 
-  /* 暗星：银纬越接近 0 越密（银河看起来才是一条带子），星等按越暗越多的分布 */
-  for (let i = ra; i < n; i++) {
-    const l = rnd() * Math.PI * 2;
-    const b = (rnd() < 0.5 ? -1 : 1) * (Math.PI / 2) * Math.pow(rnd(), 2.4);
-    const cb = Math.cos(b), sb = Math.sin(b), cl = Math.cos(l), sl = Math.sin(l);
-    const v = [0, 1, 2].map(k => (Gx[k] * cl + Gy[k] * sl) * cb + Gz[k] * sb);
-    put(i, eqToEcl(v));
-    m[i] = 4.5 + 2.4 * Math.sqrt(rnd());
-    bv[i] = rnd() * 1.7 - 0.2;
+  /* 真实暗星：直接解码 HYG 星表，位置一一对应真实恒星 */
+  for (let i = 0; i < catN; i++) {
+    const j = i * 6, k = ra + i;
+    x[k] = catF[j]; y[k] = catF[j + 1]; z[k] = catF[j + 2];
+    m[k] = catF[j + 3]; bv[k] = catF[j + 4]; dist[k] = catF[j + 5];
   }
 
   /* 银河光带：银纬 0 上取 180 个点，按距银心远近给权重（银心那半天更亮） */
@@ -276,7 +349,7 @@ const SKY = (function () {
   }
   const mwBlob = { n: mi, x: mbx, y: mby, z: mbz, w: mbw };
 
-  return { n: n, bright: ra, x: x, y: y, z: z, m: m, bv: bv, band: band,
+  return { n: n, bright: ra, real: catN, x: x, y: y, z: z, m: m, bv: bv, dist: dist, band: band,
            mwBlob: mwBlob, gal: gal, mwBright: mwBright };
 })();
 
@@ -1821,6 +1894,45 @@ function startSolarCanvas(selectedName) {
     return orbitCache;
   }
 
+  /* ---------------- 小行星带（2.1~3.3 AU，真实分布） ----------------
+     火星与木星之间约有 200 万颗直径 >1km 的小行星。这里用固定种子撒 1400 颗代表，
+     半长轴按实际密度分布（2.7~3.0 AU 最密，柯克伍德空隙处稀疏），
+     倾角多在 0~20°。它们只随公转缓慢移动，定位用开普勒第三定律。 */
+  const BELT = (function () {
+    let seed = 818731;
+    const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+    const arr = [];
+    for (let i = 0; i < 1400; i++) {
+      let a;
+      /* 拒绝采样：2.7~3.0 AU 密度最高，2.5 和 3.27 的柯克伍德空隙稀疏 */
+      for (;;) {
+        a = 2.1 + rnd() * 1.2;
+        const dens = 0.35 + 0.65 * Math.exp(-Math.pow((a - 2.82) / 0.32, 2));
+        const gap = (Math.abs(a - 2.50) < 0.045 || Math.abs(a - 2.82) < 0.035 ||
+                     Math.abs(a - 2.95) < 0.030 || Math.abs(a - 3.27) < 0.040) ? 0.12 : 1;
+        if (rnd() < dens * gap) break;
+      }
+      const e = rnd() * 0.16;                    // 小行星偏心率多在 0~0.16
+      const inc = (rnd() < 0.5 ? -1 : 1) * rnd() * rnd() * 20 * Math.PI / 180;
+      const node = rnd() * Math.PI * 2;
+      const M0 = rnd() * Math.PI * 2;
+      const per = Math.pow(a, 1.5);              // 开普勒第三定律：周期(年) = a^1.5
+      arr.push({ a, e, inc, node, M0, per, sz: rnd() < 0.08 ? 1.6 : 0.9, al: 0.25 + rnd() * 0.45 });
+    }
+    return arr;
+  })();
+  function beltPos(o, day) {
+    const M = o.M0 + day / 365.25 / o.per * Math.PI * 2;
+    let E = M;
+    for (let k = 0; k < 4; k++) E = M + o.e * Math.sin(E);   // 牛顿迭代近似
+    const xv = o.a * (Math.cos(E) - o.e);
+    const yv = o.a * Math.sqrt(1 - o.e * o.e) * Math.sin(E);
+    const ci = Math.cos(o.inc), si = Math.sin(o.inc);
+    const cn = Math.cos(o.node), sn = Math.sin(o.node);
+    const y1 = yv * ci, z1 = yv * si;
+    return { x: xv * cn - y1 * sn, y: z1, z: xv * sn + y1 * cn };
+  }
+
   /* ---------------- 投影（正交，带深度） ---------------- */
   const ORB = () => Math.min(W, H) * 0.365 * zoom;
   function proj(x, y, z) {
@@ -2099,6 +2211,32 @@ function startSolarCanvas(selectedName) {
         ctx.fillRect(px - rr / 2, py - rr / 2, rr, rr);
       }
     }
+    /* 深空天体：与真实比例视图共用 DEEP_SKY 数据 */
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < DEEP_SKY.length; i++) {
+      const d = DEEP_SKY[i], v = d.v;
+      const x0 = m0 * v[0] + m1 * v[1] + m2 * v[2];
+      const y0 = m3 * v[0] + m4 * v[1] + m5 * v[2];
+      const z0 = m6 * v[0] + m7 * v[1] + m8 * v[2];
+      const zc = x0 * B.wx + y0 * B.wy + z0 * B.wz;
+      if (zc <= 0.02) continue;
+      const px = cx + focal * (x0 * B.rx + y0 * B.ry + z0 * B.rz) / zc;
+      const py = cy - focal * (x0 * B.ux + y0 * B.uy + z0 * B.uz) / zc;
+      const rad = d.size / 60 * Math.PI / 180;
+      const scr = Math.max(8, Math.min(H * 0.6, focal * rad / 2));
+      if (px < -scr || px > W + scr || py < -scr || py > H + scr) continue;
+      const isGal = d.type === 'galaxy';
+      const g = ctx.createRadialGradient(px, py, 0, px, py, scr);
+      g.addColorStop(0, isGal ? 'rgba(230,238,255,0.40)' : 'rgba(255,220,200,0.38)');
+      g.addColorStop(0.35, isGal ? 'rgba(180,200,255,0.14)' : 'rgba(255,170,150,0.12)');
+      g.addColorStop(1, 'rgba(120,150,220,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(px, py, scr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
     ctx.globalAlpha = 1;
   }
 
@@ -2236,6 +2374,20 @@ function startSolarCanvas(selectedName) {
       ctx.strokeStyle = sel ? 'rgba(236,226,196,0.80)' : 'rgba(206,198,176,0.26)';
       ctx.stroke();
     });
+
+    /* 小行星带：跟随「轨道」开关，2.1~3.3 AU 的 1400 颗代表粒子 */
+    if (showOrbits && typeof BELT !== 'undefined') {
+      ctx.save();
+      for (let i = 0; i < BELT.length; i++) {
+        const o = BELT[i], p = beltPos(o, simDay);
+        const q = proj(p.x, p.y, p.z);
+        if (q.sx < 0 || q.sx > W || q.sy < 0 || q.sy > H) continue;
+        ctx.globalAlpha = o.al * (q.depth > 0 ? 1 : 0.55);
+        ctx.fillStyle = '#d8c9a8';
+        ctx.fillRect(q.sx, q.sy, o.sz, o.sz);
+      }
+      ctx.restore();
+    }
 
     if (showComets && showOrbits) {
       ctx.save();
