@@ -34,8 +34,11 @@ const TV_LOOK = {
   /* 冥王星自转轴倾角 122.5°。这里的 tilt 是「屏幕上轴倒向哪边」，超过 90° 就等于把南极朝上 ——
      而冥王星 1989 年过近日点后正是北半球夏季（此刻太阳直射北纬 40° 上下），
      New Horizons 也只拍到了北半球。所以按 180° − 122.5° = 57.5° = 1.00 rad 画，
-     让北极朝向我们：几何上等价，看到的却是真实拍到的那半边。 */
-  '冥王星': { tex:'pluto',   tilt:1.00, atmo:[190,200,225], bright:1.10 }
+     让北极朝向我们：几何上等价，看到的却是真实拍到的那半边。
+     2026-12 追加 viewLat=0.35：新视野号全球图整个南半球是极夜无影像、用赤道纹理模糊填充的，
+     仅 tilt 会让视线中心仍落在赤道（v=0.5），正面带上大片模糊区。把视线中心抬到北纬20°，
+     清晰的心形斯普特尼克平原转到正面、模糊南半球压到下缘。 */
+  '冥王星': { tex:'pluto',   tilt:1.00, viewLat:0.35, atmo:[190,200,225], bright:1.10 }
 };
 const TV_R = {};                        // 行星真实半径 km
 PLANETS.forEach(p => { TV_R[p.name] = p.dkm / 2; });
@@ -94,7 +97,7 @@ const TV_MOONS = {
      所以卡戎永远悬在冥王星同一片地表上方（L0 取冥王星 W0 + 180°，即正对另一侧）。
      半长轴 19,591 km = 冥王星半径的 16.5 倍，半径比 606 / 1188.3 —— 大到两者绕体外质心互转。 */
   '冥王星': [{ n: '卡戎', e: 'CHARON', ar: 16.487, mr: 0.5100, P: 6.387230, L0: 122.695, w: 0, e2: 0.0002,
-               c: '#a9a49c', tex: 'charon', bright: 1.12 }]
+               c: '#a9a49c', tex: 'charon', viewLat: 0.35, bright: 1.12 }]
 };
 
 /* 卫星名 → { m, parent }；顺带算出每颗的真实半径 */
@@ -1344,20 +1347,39 @@ function openTrueView() {
         if (px < -scr || px > W + scr || py < -scr || py > H + scr) continue;
         tvDeepHits.push({ sx: px, sy: py, idx: i, r: Math.max(12, Math.min(scr, 30)) });
         const isGal = d.type === 'galaxy';
-        const g = ctx.createRadialGradient(px, py, 0, px, py, scr);
-        g.addColorStop(0, isGal ? 'rgba(230,238,255,0.42)' : 'rgba(255,220,200,0.40)');
-        g.addColorStop(0.35, isGal ? 'rgba(180,200,255,0.16)' : 'rgba(255,170,150,0.14)');
-        g.addColorStop(1, 'rgba(120,150,220,0)');
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(px, py, scr, 0, TV_TAU);
-        ctx.fill();
-        /* 亮核 */
-        if (scr > 18) {
-          ctx.fillStyle = isGal ? 'rgba(255,255,255,0.30)' : 'rgba(255,240,220,0.28)';
+        if (d.cloud && typeof drawIrregularCloud === 'function') {
+          /* 长轴角：天球切平面里沿黄道北方向偏移一点，投到屏幕求方位，
+             再叠加该云自身的实测位置角 pa —— 视角转动时形状跟着转。 */
+          let ang = d.pa || 0;
+          const ax = [0, 1, 0];
+          const dot = ax[0] * v[0] + ax[1] * v[1] + ax[2] * v[2];
+          const e = [ax[0] - dot * v[0], ax[1] - dot * v[1], ax[2] - dot * v[2]];
+          const el = Math.hypot(e[0], e[1], e[2]) || 1;
+          const eps = 0.01;
+          const vx = v[0] + e[0] / el * eps, vy = v[1] + e[1] / el * eps, vz = v[2] + e[2] / el * eps;
+          const b0 = m0 * vx + m1 * vy + m2 * vz, b1 = m3 * vx + m4 * vy + m5 * vz, b2 = m6 * vx + m7 * vy + m8 * vz;
+          const bzc = b0 * fx + b1 * fy + b2 * fz;
+          if (bzc > 0.02) {
+            const bpx = cx + focal * (b0 * rx + b2 * rz) / bzc;
+            const bpy = cy - focal * (b0 * ux + b1 * uy + b2 * uz) / bzc;
+            ang += Math.atan2(bpy - py, bpx - px);
+          }
+          drawIrregularCloud(ctx, px, py, scr, ang, d.cloud);
+        } else {
+          const g = ctx.createRadialGradient(px, py, 0, px, py, scr);
+          g.addColorStop(0, isGal ? 'rgba(230,238,255,0.42)' : 'rgba(255,220,200,0.40)');
+          g.addColorStop(0.35, isGal ? 'rgba(180,200,255,0.16)' : 'rgba(255,170,150,0.14)');
+          g.addColorStop(1, 'rgba(120,150,220,0)');
+          ctx.fillStyle = g;
           ctx.beginPath();
-          ctx.arc(px, py, Math.max(2, scr * 0.12), 0, TV_TAU);
+          ctx.arc(px, py, scr, 0, TV_TAU);
           ctx.fill();
+          if (scr > 18) {
+            ctx.fillStyle = isGal ? 'rgba(255,255,255,0.30)' : 'rgba(255,240,220,0.28)';
+            ctx.beginPath();
+            ctx.arc(px, py, Math.max(2, scr * 0.12), 0, TV_TAU);
+            ctx.fill();
+          }
         }
       }
       ctx.restore();
@@ -2821,6 +2843,7 @@ function openTrueView() {
             tex: ml.tex || null, R: Rs, ss: tvSpriteSS(Rs), lx: lx, ly: ly, lz: lz,
             tilt: (mpk ? mpk.pitch : 0),
             spin: (((spin + (mpk ? mpk.yaw : 0)) % 1) + 1) % 1,
+            viewLat: ml.viewLat || 0,
             bright: ml.bright || 1.06, fallback: ml.c, shape: TV_SHAPE[ml.e] || null
           });
           ctx.drawImage(spr, bd.q.sx - R, bd.q.sy - R, R * 2, R * 2);
@@ -2899,6 +2922,7 @@ function openTrueView() {
               tex: look.tex, R: Rs, ss: ss, lx: lx, ly: ly, lz: lz,
               tilt: tilt,
               spin: spin,
+              viewLat: look.viewLat || 0,
               nearest: spinningFast,
               atmo: look.atmo || null, cloud: look.cloud || null, cloudAmt: look.cloudAmt,
               night: look.night || null,

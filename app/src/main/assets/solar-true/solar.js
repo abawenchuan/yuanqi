@@ -197,9 +197,9 @@ const DEEP_SKY = (function () {
       fact:'肉眼可见的「七姐妹」，实际有上千颗成员星。中国古称「昴宿」，日本叫「昴」（Subaru），车标六星就来自它。' },
     { n:'半人马座ω', en:'Omega Centauri', id:'NGC 5139', ra:13.4465, dec:-47.479, mag:3.9, size:36, ly:15800, type:'cluster', c:'#ffe0a8',
       fact:'银河系最大的球状星团，约 1000 万颗恒星挤在 150 光年直径内。它可能是一个被银河系吞并的矮星系的核心。' },
-    { n:'大麦哲伦云', en:'Large Magellanic Cloud', id:'LMC', ra:5.3923, dec:-69.756, mag:0.9, size:645, ly:163000, type:'galaxy', c:'#c8d8ff',
+    { n:'大麦哲伦云', en:'Large Magellanic Cloud', id:'LMC', ra:5.3923, dec:-69.756, mag:0.9, size:645, ly:163000, type:'galaxy', cloud:'lmc', pa:0.50, c:'#c8d8ff',
       fact:'银河系最大的伴星系，南半球肉眼可见如一小片脱落的银河。1987 年超新星爆炸就发生在那里。' },
-    { n:'小麦哲伦云', en:'Small Magellanic Cloud', id:'SMC', ra:0.8791, dec:-72.829, mag:2.7, size:320, ly:200000, type:'galaxy', c:'#bcccf0',
+    { n:'小麦哲伦云', en:'Small Magellanic Cloud', id:'SMC', ra:0.8791, dec:-72.829, mag:2.7, size:320, ly:200000, type:'galaxy', cloud:'smc', pa:-0.35, c:'#bcccf0',
       fact:'银河系的另一个伴星系，与大麦哲伦云一起绕银河系转。南半球肉眼可见。' },
     { n:'武仙座大球状星团', en:'Hercules Cluster', id:'M13', ra:16.6949, dec:36.461, mag:5.8, size:20, ly:22200, type:'cluster', c:'#ffe8b0',
       fact:'北天最亮的球状星团，约 30 万颗恒星。1974 年阿雷西博信息就是朝它发出的。' },
@@ -218,6 +218,52 @@ const DEEP_SKY = (function () {
     return o;
   });
 })();
+
+/* 不规则星系绘制：麦哲伦云不是圆盘，而是拉长的不规则棒状星系。
+   用「旋转椭圆柔光斑」叠加：主体盘 + 棒核 + 恒星形成区亮结，
+   ang 为天球投影到屏幕后的长轴角，形状随视角一起转。 */
+function drawIrregularCloud(ctx, px, py, scr, ang, kind) {
+  const ca = Math.cos(ang), sa = Math.sin(ang);
+  const TAU = Math.PI * 2;
+  /* 一个旋转椭圆柔光斑：(ox,oy) 相对中心的偏移（单位 scr），ra/rb 长短半轴（单位 scr），rot 额外旋转(度) */
+  function lobe(ox, oy, ra, rb, rot, core, edge) {
+    ctx.save();
+    ctx.translate(px + (ox * ca - oy * sa) * scr, py + (ox * sa + oy * ca) * scr);
+    ctx.rotate(ang + rot * Math.PI / 180);
+    ctx.scale(ra * scr, rb * scr);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    g.addColorStop(0, core);
+    g.addColorStop(0.5, edge);
+    g.addColorStop(1, 'rgba(120,150,220,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, 1, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+  if (kind === 'lmc') {
+    /* 大麦哲伦云：明显长条 + 中央棒 + 蜘蛛星云(30 Dor)亮结偏一侧 */
+    lobe( 0.00,  0.00, 1.00, 0.46,  0, 'rgba(214,228,255,0.30)', 'rgba(165,190,248,0.11)');
+    lobe(-0.12,  0.00, 0.62, 0.26, -6, 'rgba(226,236,255,0.26)', 'rgba(175,198,250,0.10)');
+    lobe( 0.22,  0.06, 0.46, 0.22, 12, 'rgba(205,222,255,0.20)', 'rgba(160,186,246,0.08)');
+    /* 棒状核 */
+    lobe(-0.05, -0.02, 0.34, 0.13, -8, 'rgba(248,250,255,0.34)', 'rgba(200,218,255,0.12)');
+    /* 蜘蛛星云 30 Doradus：粉白亮结，位于东侧 */
+    lobe( 0.52, -0.10, 0.17, 0.15,  0, 'rgba(255,214,226,0.42)', 'rgba(240,150,190,0.16)');
+    lobe( 0.52, -0.10, 0.07, 0.06,  0, 'rgba(255,240,245,0.34)', 'rgba(255,190,210,0.10)');
+    /* 边缘零散星云结，打破规整轮廓 */
+    lobe(-0.55,  0.22, 0.22, 0.15, 25, 'rgba(190,210,255,0.16)', 'rgba(150,180,240,0.06)');
+    lobe( 0.30, -0.26, 0.20, 0.14, -18, 'rgba(196,214,255,0.15)', 'rgba(150,180,240,0.06)');
+  } else { /* smc */
+    /* 小麦哲伦云：更细长、更破碎，棒核居一端 */
+    lobe( 0.00,  0.00, 0.92, 0.32,  0, 'rgba(206,222,255,0.28)', 'rgba(160,186,246,0.10)');
+    lobe(-0.18,  0.02, 0.46, 0.20, -8, 'rgba(224,236,255,0.24)', 'rgba(172,196,250,0.09)');
+    lobe( 0.30, -0.05, 0.36, 0.17, 14, 'rgba(200,218,255,0.20)', 'rgba(155,182,244,0.08)');
+    lobe(-0.22,  0.01, 0.28, 0.10, -6, 'rgba(246,250,255,0.30)', 'rgba(198,216,255,0.10)');
+    lobe( 0.48,  0.08, 0.14, 0.11,  0, 'rgba(255,220,232,0.34)', 'rgba(238,158,196,0.12)');
+    lobe(-0.48, -0.14, 0.18, 0.12, 22, 'rgba(188,208,255,0.15)', 'rgba(148,178,238,0.06)');
+  }
+}
 
 /* 北天极方向（app 坐标：x=春分点, y=黄北极, z=−Ye）—— 地球自转的轴 */
 const SKY_POLE = (function () {
@@ -1272,7 +1318,7 @@ function sphereSprite(o) {
   /* 不规则天体（火卫一、木卫五、土卫七、海卫八…）：按真实三轴尺寸建形状 */
   const SHP = o.shape ? _shpPrep(o.shape) : null;
   const key = o.tex + '|' + R + '|' + ((o.lx * 28) | 0) + ',' + ((o.ly * 28) | 0) + ',' + ((o.lz * 28) | 0)
-    + '|' + ((o.tilt * 14) | 0) + '|' + (o.coarse ? 'c' : ((o.spin * 360) | 0)) + '|' + (o.night ? 'n' : '')
+    + '|' + ((o.tilt * 14) | 0) + '|' + (o.coarse ? 'c' : ((o.spin * 360) | 0)) + '|' + ((o.viewLat * 100) | 0) + '|' + (o.night ? 'n' : '')
     + '|' + (o.bright || 1) + '|' + (o.atmo ? o.atmo.join('_') : '-') + (o.limb ? '|L' : '') + (o.nearest ? '|N' : '')
     + (o.cloud ? '|CL' + o.cloud + (o.cloudAmt == null ? 1 : o.cloudAmt) : '')
     + (SHP ? '|S' + SHP.id : '');
@@ -1308,6 +1354,7 @@ function sphereSprite(o) {
   const R2 = R * R, invR = 1 / R;
   const cosT = Math.cos(o.tilt || 0), sinT = Math.sin(o.tilt || 0);
   const spin = o.spin || 0;
+  const viewLat = o.viewLat || 0;   // 视线中心纬度（弧度），仅冥王星/卡戎启用，其余为 0
   const lx = o.lx, ly = o.ly, lz = o.lz;
   const bright = o.bright || 1;
   const NT = o.night ? solarTex(o.night) : null;
@@ -1338,9 +1385,20 @@ function sphereSprite(o) {
       // 自转轴在屏幕平面内倾斜
       const nxt = nx * cosT - ny * sinT;
       const nyt = nx * sinT + ny * cosT;
-      let s = nyt; if (s > 1) s = 1; else if (s < -1) s = -1;
+      /* viewLat：把视线中心抬到某个纬度（弧度）。默认 0 时下面两步是恒等变换，
+         对除冥王星/卡戎外的所有天体零影响。冥王星/卡戎的新视野号全球图只有北半球
+         是实测，整个南半球是极夜无影像、用赤道纹理模糊填充的——若视线中心落在赤道
+         (v=0.5)，正面就会带上大片模糊区。把中心抬到北纬 ~0.35rad 后，清晰的北半球
+         （含心形斯普尼克平原）转到正面，模糊南半球被挤到球体下缘。 */
+      let sLat = nyt, zLat = nz;
+      if (viewLat) {
+        const cP = Math.cos(viewLat), sP = Math.sin(viewLat);
+        sLat = nyt * cP + nz * sP;
+        zLat = -nyt * sP + nz * cP;
+      }
+      let s = sLat; if (s > 1) s = 1; else if (s < -1) s = -1;
       const lat = Math.asin(s);
-      const lon = Math.atan2(nxt, nz);
+      const lon = Math.atan2(nxt, zLat);
       let u = lon / TAU + spin; u -= Math.floor(u);
       const v = 0.5 - lat / Math.PI;
 
@@ -1665,7 +1723,9 @@ function startSolarCanvas(selectedName) {
     /* 冥王星倾角 122.5°，但 tilt 是屏幕空间里的倒向：超过 90° 即南极朝上。
        冥王星现在是北半球夏季（太阳直射北纬 40°），实拍也只覆盖北半球，
        所以用 180° − 122.5° = 57.5°，让北极朝向我们。 */
-    '冥王星': { tex:'pluto',   tilt:1.00, spin:0.15, atmo:[190,200,225], bright:1.10 }
+    /* 冥王星：新视野号全球图只有北半球实测，南半球极夜无影像、为模糊填充。
+       viewLat=0.35 把视线中心抬到北纬20°，让清晰的心形平原转到正面、模糊南半球压到下缘。 */
+    '冥王星': { tex:'pluto',   tilt:1.00, spin:0.15, viewLat:0.35, atmo:[190,200,225], bright:1.10 }
   };
   /* 实时云图要摘掉地球的灰度云层（真彩图自带云），那张表在闭包里，露个口子出来 */
   window.__SOLAR_LOOK = LOOK;
@@ -1685,7 +1745,10 @@ function startSolarCanvas(selectedName) {
     '土卫八': { tex:'sat_iapetus', tilt:0 },
     '天卫五': { tex:'sat_miranda', tilt:0 }, '天卫一': { tex:'sat_ariel', tilt:0 },
     '天卫二': { tex:'sat_umbriel', tilt:0 }, '天卫四': { tex:'sat_oberon', tilt:0 },
-    '海卫八': { tex:'sat_proteus', tilt:0 }, '海卫二': { tex:'p_nereid', tilt:0 }
+    '海卫八': { tex:'sat_proteus', tilt:0 }, '海卫二': { tex:'p_nereid', tilt:0 },
+    /* 卡戎：补上新视野号全球贴图（此前只给纯色，经典视图里是灰色小球）。
+       与冥王星互相潮汐锁定，南半球同样是极夜填充，viewLat 把清晰面抬向正面。 */
+    '卡戎': { tex:'charon', tilt:0, viewLat:0.35 }
   };
   /* ar = 真实轨道半长轴（单位：行星半径），mr = 卫星半径 / 行星半径
      P = 真实恒星周期（天）
@@ -2227,14 +2290,32 @@ function startSolarCanvas(selectedName) {
       const scr = Math.max(8, Math.min(H * 0.6, focal * rad / 2));
       if (px < -scr || px > W + scr || py < -scr || py > H + scr) continue;
       const isGal = d.type === 'galaxy';
-      const g = ctx.createRadialGradient(px, py, 0, px, py, scr);
-      g.addColorStop(0, isGal ? 'rgba(230,238,255,0.40)' : 'rgba(255,220,200,0.38)');
-      g.addColorStop(0.35, isGal ? 'rgba(180,200,255,0.14)' : 'rgba(255,170,150,0.12)');
-      g.addColorStop(1, 'rgba(120,150,220,0)');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(px, py, scr, 0, Math.PI * 2);
-      ctx.fill();
+      if (d.cloud) {
+        let ang = d.pa || 0;
+        const ax = [0, 1, 0];
+        const dot = ax[0] * v[0] + ax[1] * v[1] + ax[2] * v[2];
+        const e = [ax[0] - dot * v[0], ax[1] - dot * v[1], ax[2] - dot * v[2]];
+        const el = Math.hypot(e[0], e[1], e[2]) || 1;
+        const eps = 0.01;
+        const vx = v[0] + e[0] / el * eps, vy = v[1] + e[1] / el * eps, vz = v[2] + e[2] / el * eps;
+        const b0 = m0 * vx + m1 * vy + m2 * vz, b1 = m3 * vx + m4 * vy + m5 * vz, b2 = m6 * vx + m7 * vy + m8 * vz;
+        const bzc = b0 * B.wx + b1 * B.wy + b2 * B.wz;
+        if (bzc > 0.02) {
+          const bpx = cx + focal * (b0 * B.rx + b1 * B.ry + b2 * B.rz) / bzc;
+          const bpy = cy - focal * (b0 * B.ux + b1 * B.uy + b2 * B.uz) / bzc;
+          ang += Math.atan2(bpy - py, bpx - px);
+        }
+        drawIrregularCloud(ctx, px, py, scr, ang, d.cloud);
+      } else {
+        const g = ctx.createRadialGradient(px, py, 0, px, py, scr);
+        g.addColorStop(0, isGal ? 'rgba(230,238,255,0.40)' : 'rgba(255,220,200,0.38)');
+        g.addColorStop(0.35, isGal ? 'rgba(180,200,255,0.14)' : 'rgba(255,170,150,0.12)');
+        g.addColorStop(1, 'rgba(120,150,220,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(px, py, scr, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     ctx.restore();
     ctx.globalAlpha = 1;
@@ -2635,7 +2716,7 @@ function startSolarCanvas(selectedName) {
         : (SPIN[p.name] % 1);
       const spr = sphereSprite({
         tex: look.tex, R: Rp, lx: lx, ly: ly, lz: lz,
-        tilt: look.tilt, spin: spinQ,
+        tilt: look.tilt, spin: spinQ, viewLat: look.viewLat || 0,
         night: look.night || null, atmo: look.atmo || null,
         cloud: look.cloud || null, cloudAmt: look.cloudAmt,
         bright: look.bright || 1, fallback: p.color
@@ -2707,7 +2788,8 @@ function startSolarCanvas(selectedName) {
         const mp = Math.max(4, Math.round(m.size));
         const ms = sphereSprite({
           tex: MOON_LOOK[m.n].tex, R: mp, lx: lx, ly: ly, lz: lz,
-          tilt: 0, spin: 0.3 + k * 0.11, bright: 1.02, fallback: m.c
+          tilt: 0, spin: 0.3 + k * 0.11, viewLat: MOON_LOOK[m.n].viewLat || 0,
+          bright: 1.02, fallback: m.c
         });
         ctx.drawImage(ms, mx - mp, my - mp);
       } else {
