@@ -1,8 +1,9 @@
 import Foundation
 import StoreKit
 
-/// 一笔已验证交易的可审计信息。token 是 StoreKit 2 的 JWS 签名交易，
-/// 服务端用它调 App Store Server API 做权威校验（不信任客户端内容）。
+/// 一笔已验证交易的可审计信息。
+/// token 是 StoreKit 2 的 JWS 签名交易，只在本机使用（记录 / 排查）。
+/// 本产品不设服务端账号，收据不上传、不落库。
 struct IAPPurchase {
     let token: String
     let transactionId: String
@@ -15,54 +16,36 @@ struct IAPPurchase {
             "transactionId": transactionId,
             "productIdentifier": productId,
             "products": [productId],
-            // 严格模式：服务端确认前不要标记已结算
-            "acknowledged": false
+            "acknowledged": true
         ]
     }
 }
 
 enum IAPResult {
-    case success(IAPPurchase)  // 服务端验单通过后由 H5 完成结算
+    case success(IAPPurchase)  // 设备侧校验通过，交易已结算
     case cancelled
     case pending
     case failed(String)
 }
 
+/// 内购管理器：一次性买断（非消耗型）。
+///
+/// 权威口径（免注册方案）：
+/// · 解锁 = StoreKit 的 `Transaction.currentEntitlements` 里存在本商品；
+/// · 收据不上传服务端，本机校验通过即 `finish()`，不留未结算交易；
+/// · 换机 / 重装靠同一 Apple ID，`restore` 前先 `AppStore.sync()` 主动同步；
+/// · 常驻监听 `Transaction.updates`，Ask to Buy 通过、家庭共享、退款都能即时反映。
 final class IAPManager {
     static let shared = IAPManager()
 
+    /// 权益可能变化的回调（购买 / 恢复 / 交易状态更新 / 退款）。
+    /// 由界面层接到「重新查询 currentEntitlements 并刷新 UI」。
+    var onEntitlementChange: (() -> Void)?
+
     private let productIDs: Set<String> = ["yuanqi.lifetime"]
     private var cachedProducts: [Product] = []
-    // 待结算交易：服务端确认前不 finish，避免"钱扣了但没开通"时丢单
-    private var pending: [String: IAPPurchase] = [:]
-    private let lock = NSLock()
-
-    // MARK: - 本机购买记录（落盘）
-    // 购买成功后把凭证写到 UserDefaults，作为"这台设备买过"的本地凭据；
-    // 配合服务端收据校验使用。真正解锁权威仍是 StoreKit currentEntitlements，
-    // 本地记录只做留存/对账，不单独作为解锁依据（防篡改）。
-    private let localKey = "yuanqi.iap.localPurchases.v1"
-
-    /// 读取本机已保存的购买凭证（transactionId / productId / token / 购买时间）。
-    func localPurchases() -> [[String: Any]] {
-        guard let arr = UserDefaults.standard.array(forKey: localKey) as? [[String: Any]] else {
-            return []
-        }
-        return arr
-    }
-
-    /// 把一笔已验证交易写入本机记录（同一 transactionId 覆盖，不重复）。
-    private func persistLocal(_ purchase: IAPPurchase) {
-        var arr = localPurchases()
-        if arr.contains(where: { ($0["transactionId"] as? String) == purchase.transactionId }) { return }
-        arr.append([
-            "transactionId": purchase.transactionId,
-            "productId": purchase.productId,
-            "token": purchase.token,
-            "date": ISO8601DateFormatter().string(from: Date())
-        ])
-        UserDefaults.standard.set(arr, forKey: localKey)
-    }
+    private var listenerTask: Task<Void, Never>?
+    private let listenerLock = NSLock()
 
     // MARK: - 查商品
     func fetchProducts(completion: @escaping ([[String: Any]]) -> Void) {
@@ -86,8 +69,8 @@ final class IAPManager {
     }
 
     // MARK: - 购买
-    /// 严格模式：设备侧验证通过后不立即 finish，先把 JWS 交给服务端验单；
-    /// 只有 H5 收到 /billing/apple 成功回执后调用 finish(transactionId:) 才结算。
+    /// 设备侧校验通过即结算：非消耗型商品的解锁权威是 Apple 的权益记录，
+    /// 不依赖服务端回执，因此不存在「钱扣了但没开通」的等待窗口。
     func buy(_ pid: String, completion: @escaping (IAPResult) -> Void) {
         Task {
             do {
@@ -105,9 +88,8 @@ final class IAPManager {
                             transactionId: String(transaction.id),
                             productId: transaction.productID
                         )
-                        // 只缓存不 finish —— 服务端确认后再结算
-                        self.remember(purchase)
-                        self.persistLocal(purchase)   // 本机留购买凭证
+                        // 校验通过 → 立刻结算，清掉队列里的未完成交易
+                        await transaction.finish()
                         DispatchQueue.main.async { completion(.success(purchase)) }
                     case .unverified(_, let error):
                         DispatchQueue.main.async { completion(.failed(error.localizedDescription)) }
@@ -125,31 +107,31 @@ final class IAPManager {
         }
     }
 
-    // MARK: - 服务端确认后结算（finish）
-    /// 只允许结算本会话缓存过的交易，防止伪造 transactionId 触发误结算。
-    func finish(transactionId: String) {
-        let target = transactionId.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !target.isEmpty else { return }
-        lock.lock()
-        let p = pending[target]
-        pending.removeValue(forKey: target)
-        lock.unlock()
-        guard let purchase = p else { return }  // 非本会话交易：不结算
-        Task {
-            for await result in Transaction.unfinished {
-                if case .verified(let t) = result,
-                   String(t.id) == purchase.transactionId,
-                   t.productID == purchase.productId {
+    // MARK: - 交易状态常驻监听
+    /// 覆盖「购买途中被系统接管」的场景：Ask to Buy 家长批准、家庭共享、退款撤销。
+    /// 老版本漏了这一步，这些情况下权益要等下次冷启动才更新。
+    func startListening() {
+        listenerLock.lock()
+        if listenerTask != nil {
+            listenerLock.unlock()
+            return
+        }
+        let task = Task { [weak self] in
+            for await result in Transaction.updates {
+                guard let self = self else { return }
+                if case .verified(let t) = result, self.productIDs.contains(t.productID) {
                     await t.finish()
-                    return
+                    DispatchQueue.main.async { self.onEntitlementChange?() }
                 }
             }
         }
+        listenerTask = task
+        listenerLock.unlock()
     }
 
     // MARK: - 启动补单
-    /// App 启动时把 unfinished 交易（上次付款成功但没走到服务端确认）重新投递，
-    /// 由 H5 再走一遍严格验单；避免"扣款成功、用户没拿到会员"。
+    /// 上次付款成功后进程被杀 / 崩溃，交易会留在 unfinished 队列。
+    /// 启动时把它们交付给界面确认一次权益，随后结算，避免队列越积越多。
     func replayUnfinished(deliver: @escaping ([String: Any]) -> Void) {
         Task {
             for await result in Transaction.unfinished {
@@ -159,17 +141,16 @@ final class IAPManager {
                     transactionId: String(t.id),
                     productId: t.productID
                 )
-                self.remember(purchase)
-                self.persistLocal(purchase)   // 本机留购买凭证
                 DispatchQueue.main.async { deliver(purchase.toDict()) }
+                await t.finish()
             }
+            DispatchQueue.main.async { [weak self] in self?.onEntitlementChange?() }
         }
     }
 
     // MARK: - 买断状态（免注册权威来源）
     /// 用 StoreKit 2 的 currentEntitlements 判断永久买断是否有效。
-    /// 这是 Apple 官方口径：不依赖自建账号，换设备靠同一 Apple ID 恢复，
-    /// 退款后 entitlement 自动消失 → 权限自动失效。
+    /// 不依赖自建账号：换设备靠同一 Apple ID 恢复，退款后 entitlement 自动消失。
     func checkLifetime(completion: @escaping (Bool) -> Void) {
         Task {
             var unlocked = false
@@ -184,8 +165,15 @@ final class IAPManager {
     }
 
     // MARK: - 恢复购买
+    /// 换机 / 重装后本机还没有权益缓存，必须先 `AppStore.sync()` 向 App Store 拉一次，
+    /// 否则 currentEntitlements 可能是空的，用户点了「恢复购买」却没有反应。
     func restore(completion: @escaping ([[String: Any]]) -> Void) {
         Task {
+            do {
+                try await AppStore.sync()
+            } catch {
+                // 用户取消登录 / 网络失败：不阻断，继续用现有权益兜底
+            }
             var items: [[String: Any]] = []
             for await result in Transaction.currentEntitlements {
                 if case .verified(let transaction) = result,
@@ -195,8 +183,6 @@ final class IAPManager {
                         transactionId: String(transaction.id),
                         productId: transaction.productID
                     )
-                    self.remember(purchase)
-                    self.persistLocal(purchase)   // 恢复购买时也刷新本机凭证
                     items.append(purchase.toDict())
                 }
             }
@@ -208,12 +194,6 @@ final class IAPManager {
     private func resolveProduct(_ pid: String) async -> Product? {
         if let p = cachedProducts.first(where: { $0.id == pid }) { return p }
         return try? await Product.products(for: [pid]).first
-    }
-
-    private func remember(_ purchase: IAPPurchase) {
-        lock.lock()
-        pending[purchase.transactionId] = purchase
-        lock.unlock()
     }
 }
 

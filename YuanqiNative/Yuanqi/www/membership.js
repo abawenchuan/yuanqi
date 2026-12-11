@@ -209,9 +209,11 @@ function msRenderWall() {
 
   const legal = document.getElementById('ms-legal');
   if (legal) {
+    /* 隐私政策走 App 内置页（离线可看、内容与包内实现永远一致）；
+       用户协议是法务文本，仍打开官网页面。 */
     legal.innerHTML =
       `<a onclick="msOpenLegal('agreement')">${L.terms}</a> · ` +
-      `<a onclick="msOpenLegal('privacy')">${t('隐私政策', 'Privacy Policy')}</a>`;
+      `<a onclick="showPrivacy()">${t('隐私政策', 'Privacy Policy')}</a>`;
   }
   const rs = document.getElementById('ms-restore');
   if (rs) rs.textContent = L.restore;
@@ -254,19 +256,20 @@ function msToggleLang() {
 
 /* ============================================================
    iOS 一次性买断（App Store 非消耗型项目）
-   流程：点「立即购买」→ 必须已登录（购买要绑邮箱）
-        → window.YQBilling.buy(pid, 邮箱) → 苹果弹支付
-        → 收据回传 bridge-ios.js → POST /billing/apple 服务端验真
-        → 写 plan=pro + paid_until=NULL（永久）→ 回到这里刷新界面解锁
+   流程：点「立即购买」→ window.YQBilling.buy(pid) → 苹果弹支付
+        → 原生在设备侧校验通过后立即结算交易
+        → 原生用 currentEntitlements 计算权益，注入 window.__yqLifetime
+        → 回到这里刷新界面解锁
+   不设本站账号、不上传收据：解锁只认用户自己的 Apple ID。
    注意：这不是订阅，没有自动续费，所以不需要 3.1.2 的续期/取消说明；
         非消耗型必须提供「恢复购买」，msRestore 就是干这个的。
    ============================================================ */
 
-/* 打开合规页（系统浏览器） */
-function msOpenLegal(which) {
+/* 打开用户协议（系统浏览器）。隐私政策不在这里，直接走 App 内置页 showPrivacy()。 */
+function msOpenLegal() {
   const about = (typeof YQ_ABOUT !== 'undefined') ? YQ_ABOUT : null;
   const base = (about && about.base) ? about.base : 'https://99hpwo.com/yuanqi/';
-  const url = base + (which === 'agreement' ? 'agreement.html' : 'privacy.html');
+  const url = base + 'agreement.html';
   if (typeof openUrl === 'function') openUrl(url);
   else if (window.YQHost && window.YQHost.openUrl) window.YQHost.openUrl(url);
 }

@@ -18,6 +18,9 @@ targets:
           # 子目录（如 solar-true/）里的同名文件会被扁平化拷到 bundle 根目录，
           # 与主目录的 index.html/solar.js 等冲突，导致 Multiple commands produce。
           - "www"
+          # 隐私清单在下面单独声明为 file。这里必须排除，否则同一文件被收进
+          # Resources 两次，打包会报 Multiple commands produce。
+          - "PrivacyInfo.xcprivacy"
       # www 作为 folder reference 整目录拷进 bundle，保证相对路径脚本能加载
       - path: Yuanqi/www
         type: folder
@@ -35,11 +38,13 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_FILE: Yuanqi/Info.plist
         GENERATE_INFOPLIST_FILE: NO
+        # 手动签名：与 build-native.yml 的 archive 命令行参数保持一致。
+        #  Team / 证书 / 描述文件在 workflow 里也显式传入，两侧参数相同。
         CODE_SIGN_STYLE: Manual
+        DEVELOPMENT_TEAM: LMXVAKSC5D
+        CODE_SIGN_IDENTITY: "iPhone Distribution: jianwu Wang (LMXVAKSC5D)"
+        PROVISIONING_PROFILE_SPECIFIER: yuanqi-appstore
         ENABLE_USER_SCRIPT_SANDBOXING: NO
-      configs:
-        Release:
-          CODE_SIGN_IDENTITY: "iPhone Distribution: jianwu Wang (LMXVAKSC5D)"
 
 schemes:
   Yuanqi:

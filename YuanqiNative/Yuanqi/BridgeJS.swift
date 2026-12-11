@@ -40,7 +40,13 @@ enum BridgeJS {
       /* ---------- 2. 运行时 / 安全区 ---------- */
       var runtime = {
         openURL: function(url){ send({t:'open', url:String(url)}); },
-        appInfo: function(){ return { appid: 'com.jianwu.yuanqi', version: '1.0' }; }
+        /* 版本号由原生在文档开始前注入（唯一来源是 Info.plist），这里只做兜底 */
+        appInfo: function(){
+          return {
+            appid: 'com.jianwu.yuanqi',
+            version: (typeof window.__yqAppVersion === 'string' && window.__yqAppVersion) || '1.0'
+          };
+        }
       };
       var yqNavigator = {
         getSafeAreaInsets: function(){
@@ -59,7 +65,7 @@ enum BridgeJS {
           description: 'App Store 内购',
           requestOrder: function(pids, ok, fail){
             send({t:'iap_products'});
-            // 原生回传 products/ready 会走 window.__billing，
+            // 原生回传 products/ready 会走下方 __nativeBilling，
             // 这里同时把回调挂上，兼容 bridge-ios.js 的 directProducts
             window.__yqProductsOK = ok || function(){};
             window.__yqProductsFail = fail || function(){};
@@ -75,20 +81,10 @@ enum BridgeJS {
             window.__yqRestoreFail = fail || function(){};
             send({t:'iap_restore'});
           },
-          /* 服务端验单通过后才结算：bridge-ios.js 验单成功后调用。
-             transactionId 由原生缓存校验，防止伪造 ID 误结算。 */
-          finishTransaction: function(tid){
-            send({t:'iap_finish', transactionId: String(tid||'')});
-          },
-          /* 免注册买断：请原生用 StoreKit currentEntitlements 刷新买断状态 */
+          /* 免注册买断：请原生用 StoreKit currentEntitlements 刷新买断状态。
+             交易的结算由原生在设备侧校验通过后自行完成，H5 不参与。 */
           checkLifetime: function(){
             send({t:'iap_check'});
-          },
-          /* 本机购买记录（UserDefaults 落盘）：换机/重装对账用。
-             原生回传 __nativeBilling(type:local_records) 给 H5 留存。
-             只作留存参考，解锁权威仍是 StoreKit + 服务端收据校验。 */
-          localRecords: function(){
-            send({t:'iap_records'});
           }
         };
       }
