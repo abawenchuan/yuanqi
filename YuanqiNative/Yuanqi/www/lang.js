@@ -708,8 +708,7 @@ function applyLanguage() {
     buildTable();
   }
 
-  // 账号面板 / 隐私页跟随语言刷新（account.js / privacy.js 未加载时跳过）
-  if (typeof syncAcctUI === 'function' && document.getElementById('acct-mask')) syncAcctUI();
+  // 隐私页跟随语言刷新（privacy.js 未加载时跳过）
   const pv = document.getElementById('privacy-modal');
   if (pv && pv.classList.contains('show') && typeof showPrivacy === 'function') showPrivacy(LANG);
 }

@@ -118,7 +118,7 @@ git push -u origin main
 
 1. 打开仓库 → **Actions** 标签页
 2. 左侧选「**源起 · iOS 云打包**」→ 右侧 **Run workflow**
-3. 填版本号（如 `3.4.0`），选包类型：
+3. 填版本号（如 `1.0`），选包类型：
    - `ad-hoc` = 测试包，装指定设备
    - `app-store` = 上架包，传 TestFlight / App Store
 4. 点绿色按钮，约 5–15 分钟跑完

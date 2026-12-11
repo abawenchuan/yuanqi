@@ -103,9 +103,7 @@ function updateLangBtn() {
   if (txt) txt.textContent = (LANG === 'en') ? '中' : 'EN';
   const lb = document.getElementById('lang-btn-label');
   if (lb) lb.textContent = (LANG === 'en') ? 'LANG' : '语言';
-  // 账号 / 关于键的小标签跟随语言
-  const al = document.getElementById('acct-btn-label');
-  if (al) al.textContent = (LANG === 'en') ? 'ID' : '账号';
+  // 关于键的小标签跟随语言
   const bl = document.getElementById('about-btn-label');
   if (bl) bl.textContent = (LANG === 'en') ? 'INFO' : '关于';
 }
@@ -113,19 +111,29 @@ function updateLangBtn() {
 // ============ 关于 / 合规信息 ============
 // 备案号拿到真实值后，只改这里即可（同时改 product-site 四个网页页脚）
 const YQ_ABOUT = {
-  ver: 'V1.0',
-  pkg: 'com.jianwu.periodic',
+  /* 版本号动态取自安装包（原生注入的 YQNative.runtime.appInfo），不再手写，避免和
+     Info.plist / App Store Connect 对不上 */
+  ver: (function () {
+    try {
+      var v = window.YQNative && YQNative.runtime && YQNative.runtime.appInfo && YQNative.runtime.appInfo();
+      if (v && v.version) return 'V' + v.version;
+    } catch (e) {}
+    try { if (window.__yqAppVersion) return 'V' + window.__yqAppVersion; } catch (e) {}
+    return 'V1.0';
+  })(),
+  pkg: 'com.jianwu.yuanqi',
   icp: '蜀ICP备2026054247号-4A',
-  ga:  '川公网安备51010702000000号',
+  /* 公安备案号尚未取得，取得后再补这一行；不放占位号，避免展示虚假备案信息 */
+  ga:  '',
   mail:'9496352@qq.com',
-  base:'http://47.108.220.19/yuanqi/'
+  base:'https://99hpwo.com/yuanqi/'
 };
 let aboutOpen = false;
 
-// 用系统浏览器打开外链（原生提供了 Android.openUrl 桥接）
+// 用系统浏览器打开外链（原生提供了 YQHost.openUrl 桥接）
 function openUrl(u) {
   try {
-    if (window.Android && window.Android.openUrl) { window.Android.openUrl(u); return; }
+    if (window.YQHost && window.YQHost.openUrl) { window.YQHost.openUrl(u); return; }
   } catch(e) {}
   window.open(u, '_blank');
 }
@@ -149,11 +157,10 @@ function showAbout() {
         ${row(t('开发者','Developer'), t('王建武','Wang Jianwu'))}
         ${row(t('应用包名','Package'), YQ_ABOUT.pkg)}
         ${row(t('APP 备案号','APP filing No.'), YQ_ABOUT.icp)}
-        ${row(t('公安备案号','Public security filing'), YQ_ABOUT.ga)}
+        ${YQ_ABOUT.ga ? row(t('公安备案号','Public security filing'), YQ_ABOUT.ga) : ''}
         ${row(t('客服邮箱','Support email'), YQ_ABOUT.mail)}
       </div>
       <div class="ab-links">
-        <div class="ab-btn" onclick="closeAbout();openAccount()">${t('登录 / 注册账号','Log in / Sign up')}</div>
         <div class="ab-btn" onclick="showPrivacy()">${t('隐私政策','Privacy Policy')}</div>
         <div class="ab-btn" onclick="openUrl('${YQ_ABOUT.base}agreement.html')">${t('用户服务协议','Terms of Service')}</div>
         <div class="ab-btn ghost" onclick="openUrl('${YQ_ABOUT.base}permissions.html')">${t('权限与信息清单','Permissions')}</div>
@@ -628,7 +635,7 @@ function goBack() {
   }
 }
 
-// 安卓返回键桥接
+// 返回键桥接
 window.handleBack = function() {
   // 关于弹窗打开时，先关弹窗
   if (aboutOpen) { closeAbout(); return true; }

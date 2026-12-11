@@ -607,13 +607,13 @@ function startSolarCanvas(selectedName) {
   /* ---------------- 全屏：CSS 铺满 + 浏览器支持时再叠一层系统全屏 ----------------
      Android WebView / iOS Safari 不一定有 Fullscreen API，所以以 CSS 为准，
      原生全屏只是顺手关掉地址栏（失败也不影响）。
-     App 里额外调原生 Android.setImmersive()：否则状态栏还在，画面和按钮会被状态栏图标压住。 */
+     App 里额外调原生 YQHost.setImmersive()：否则状态栏还在，画面和按钮会被状态栏图标压住。 */
   let fsNative = false;
   function isFs() { return wrap.classList.contains('solar-fs'); }
   /* 只有 App 里有这个桥；网页版没有，静默跳过 */
   function sysImmersive(on) {
     try {
-      if (window.Android && typeof Android.setImmersive === 'function') Android.setImmersive(!!on);
+      if (window.YQHost && typeof YQHost.setImmersive === 'function') YQHost.setImmersive(!!on);
     } catch (_) {}
   }
   function setFs(on) {
@@ -1975,6 +1975,6 @@ function destroySolarScene() {
     document.body.classList.remove('solar-fs-on');
     const w = document.getElementById('canvas-wrap');
     if (w) w.classList.remove('solar-fs');
-    if (window.Android && typeof Android.setImmersive === 'function') Android.setImmersive(false);
+    if (window.YQHost && typeof YQHost.setImmersive === 'function') YQHost.setImmersive(false);
   } catch (_) {}
 }

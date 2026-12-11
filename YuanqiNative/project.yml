@@ -21,11 +21,14 @@ targets:
       # www 作为 folder reference 整目录拷进 bundle，保证相对路径脚本能加载
       - path: Yuanqi/www
         type: folder
+      # 隐私清单：声明 UserDefaults 使用原因（App Store 上架必需）
+      - path: Yuanqi/PrivacyInfo.xcprivacy
+        type: file
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.jianwu.yuanqi
         PRODUCT_NAME: Yuanqi
-        MARKETING_VERSION: "3.4.0"
+        MARKETING_VERSION: "1.0"
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "5.10"
         TARGETED_DEVICE_FAMILY: "1,2"

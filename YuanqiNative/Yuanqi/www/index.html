@@ -29,10 +29,6 @@
             <span class="sb-label" id="lang-btn-label">LANG</span>
             <span class="sb-ico" id="lang-btn-txt">中</span>
           </div>
-          <div class="sb-btn" id="acct-btn" onclick="openAccount()">
-            <span class="sb-label" id="acct-btn-label">ID</span>
-            <span class="sb-ico">👤</span>
-          </div>
           <div class="sb-btn" id="about-btn" onclick="showAbout()">
             <span class="sb-label" id="about-btn-label">INFO</span>
             <span class="sb-ico">ⓘ</span>
@@ -67,9 +63,7 @@
     window.addEventListener('error', function(e) { /* console.error(e.message) */ });
     window.addEventListener('unhandledrejection', function(e) { /* console.error(e.reason) */ });
   </script>
-  <!-- uni-app web-view 通信库：提供 window.uni.postMessage -->
-  <script src="uni.webview.js"></script>
-  <!-- iOS 桥接层（必须排在其它脚本之前） -->
+  <!-- 原生桥接层（必须排在其它脚本之前） -->
   <script src="bridge-ios.js"></script>
   <script src="config.js"></script>
   <script src="data.js"></script>
@@ -80,7 +74,6 @@
   <script src="molecule_img.js"></script>
   <script src="lang.js"></script>
   <script src="privacy.js"></script>
-  <script src="account.js"></script>
   <script src="membership.js"></script>
   <script src="main.js"></script>
   <script src="atom.js"></script>

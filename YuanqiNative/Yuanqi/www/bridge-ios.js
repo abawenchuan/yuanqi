@@ -1,25 +1,25 @@
 /* ============================================================
-   源起 — iOS 桥接层（HBuilderX 云打包 / uni-app web-view）
+   源起 — iOS 原生桥接层（WKWebView ↔ Swift）
    ------------------------------------------------------------
-   原工程是照 Android WebView 写的，H5 里依赖三样原生能力：
+   H5 通过本桥调用三样原生能力：
 
-     1) window.Android.openUrl(url)      —— 用系统浏览器开外链（隐私政策 / 协议）
-     2) window.Android.setImmersive(on)  —— 太阳系全屏时真隐藏状态栏
+     1) window.YQHost.openUrl(url)       —— 用系统浏览器开外链（隐私政策 / 协议）
+     2) window.YQHost.setImmersive(on)   —— 太阳系全屏时真隐藏状态栏
      3) CSS 变量 --status-h / --nav-h    —— 状态栏 / 底部手势条高度（style.css 第 3~5 行）
 
    这三样 iOS 都没有，本文件把它们补齐；另外补一套苹果内购桥：
 
-     4) window.AndroidBilling.{refresh,buy,restore,ack}
-        与安卓 Google Play 那套协议同名同参数，H5 侧只按平台分流付款通道。
+     4) window.YQBilling.{refresh,buy,restore,ack}
+        App Store 内购通道（非消耗型买断）。
 
-   加载顺序：必须排在 uni.webview.js 之后、config.js 之前。
+   加载顺序：必须排在 config.js 之前。
    ============================================================ */
 (function () {
   'use strict';
 
   var IOS_PIDS = ['yuanqi.lifetime'];   // 一次性买断（非消耗型），没有订阅
   var immersive = false;
-  var channel = null;          // plus.payment 的 appleiap 渠道
+  var channel = null;          // YQNative.payment 的 appleiap 渠道
   var channelTried = false;
   var productMap = {};         // pid -> {price}
   var busy = false;
@@ -57,8 +57,8 @@
         bottom = envPx('safe-area-inset-bottom');
         /* WebView 覆盖全屏但 env() 取不到时，用原生安全区兜底 */
         try {
-          if (window.plus && plus.navigator && plus.navigator.getSafeAreaInsets) {
-            var sa = plus.navigator.getSafeAreaInsets() || null;
+          if (window.YQNative && YQNative.navigator && YQNative.navigator.getSafeAreaInsets) {
+            var sa = YQNative.navigator.getSafeAreaInsets() || null;
             if (sa) {
               top = Math.max(top, sa.top || 0);
               bottom = Math.max(bottom, sa.bottom || 0);
@@ -74,28 +74,28 @@
     } catch (e) {}
   }
 
-  /* ---------- 2. 补出安卓桥 ---------- */
+  /* ---------- 2. 宿主桥（外链 / 全屏） ---------- */
   function openUrl(url) {
     try {
       if (!url) return;
       var s = String(url);
       /* ① 壳用 evalJS 绑进来的函数（最可靠） */
       if (typeof window.__yqOpen === 'function' && window.__yqOpen(s)) return;
-      /* ② 页面自己就能拿到 plus */
-      if (window.plus && plus.runtime && plus.runtime.openURL) { plus.runtime.openURL(s); return; }
-      /* ③ 交给壳（uni.postMessage 通道） */
-      if (window.uni && window.uni.postMessage) { window.uni.postMessage({ data: { t: 'open', url: s } }); return; }
+      /* ② 页面自己就能拿到原生桥 */
+      if (window.YQNative && YQNative.runtime && YQNative.runtime.openURL) { YQNative.runtime.openURL(s); return; }
+      /* ③ 交给壳（postMessage 通道） */
+      if (window.YQHost && window.YQHost.postMessage) { window.YQHost.postMessage('open', s); return; }
       window.open(s, '_blank');
     } catch (e) {}
   }
 
-  var AndroidBridge = {
+  var HostBridge = {
     openUrl: openUrl,
     setImmersive: function (on) {
       immersive = !!on;
       try {
-        if (window.plus && plus.navigator && plus.navigator.setFullscreen) {
-          plus.navigator.setFullscreen(!!on);
+        if (window.YQNative && YQNative.navigator && YQNative.navigator.setFullscreen) {
+          YQNative.navigator.setFullscreen(!!on);
         }
       } catch (e) {}
       pushInsets();
@@ -104,9 +104,9 @@
     }
   };
 
-  if (!window.Android) window.Android = AndroidBridge;
-  if (!window.Android.openUrl) window.Android.openUrl = AndroidBridge.openUrl;
-  if (!window.Android.setImmersive) window.Android.setImmersive = AndroidBridge.setImmersive;
+  if (!window.YQHost) window.YQHost = HostBridge;
+  if (!window.YQHost.openUrl) window.YQHost.openUrl = HostBridge.openUrl;
+  if (!window.YQHost.setImmersive) window.YQHost.setImmersive = HostBridge.setImmersive;
 
   /* ---------- 3. iOS 样式修正 ---------- */
   function injectCss() {
@@ -126,27 +126,27 @@
 
   function mirrorToNative() {
     try {
-      if (!window.plus || !plus.storage) return;
+      if (!window.YQNative || !YQNative.storage) return;
       for (var i = 0; i < localStorage.length; i++) {
         var k = localStorage.key(i);
         if (!k) continue;
         var v = localStorage.getItem(k);
         if (v === null) continue;
-        if (plus.storage.getItem(LS_PREFIX + k) !== v) plus.storage.setItem(LS_PREFIX + k, v);
+        if (YQNative.storage.getItem(LS_PREFIX + k) !== v) YQNative.storage.setItem(LS_PREFIX + k, v);
       }
     } catch (e) {}
   }
 
   function restoreFromNative() {
     try {
-      if (!window.plus || !plus.storage) return;
-      var n = plus.storage.getLength ? plus.storage.getLength() : 0;
+      if (!window.YQNative || !YQNative.storage) return;
+      var n = YQNative.storage.getLength ? YQNative.storage.getLength() : 0;
       for (var i = 0; i < n; i++) {
-        var key = plus.storage.key(i);
+        var key = YQNative.storage.key(i);
         if (!key || key.indexOf(LS_PREFIX) !== 0) continue;
         var real = key.slice(LS_PREFIX.length);
         if (localStorage.getItem(real) === null) {
-          var v = plus.storage.getItem(key);
+          var v = YQNative.storage.getItem(key);
           if (v !== null) localStorage.setItem(real, v);
         }
       }
@@ -155,7 +155,7 @@
 
   /* ---------- 5. 内购：回传通道 ----------
      壳通过 wv.evalJS("window.__billing('{...}')") 回传；
-     直连 plus.payment 时也走同一个处理函数，两路合一。 */
+     直连 YQNative.payment 时也走同一个处理函数，两路合一。 */
   function emitLocal(type, data) {
     handleBilling({ type: type, data: data === undefined ? null : data });
   }
@@ -166,20 +166,15 @@
     if (obj && obj.type) handleBilling(obj);
   };
 
-  /* 购买成功 → 把收据交给服务端验单 → 开通会员 */
+  /* 购买 / 恢复成功 → 立刻向原生要一次 StoreKit 权益，解锁只认 Apple 的记录。
+     不走服务端验单：非消耗型项目的权威来源就是 Transaction.currentEntitlements，
+     这样断网、服务器宕机都不会出现「付了钱没开通」。 */
   function handleBilling(msg) {
     var t = msg.type;
     var data = msg.data;
     if (t === 'products') {
       (data || []).forEach(function (p) { if (p && p.id) productMap[p.id] = p; });
       if (typeof window.__yqOnProducts === 'function') { try { window.__yqOnProducts(data); } catch (e) {} }
-      return;
-    }
-    if (t === 'local_records') {
-      /* 本机购买记录（原生 UserDefaults 落盘）：镜像到 H5 仅供对账/客服排查，
-         不参与解锁判定 —— 解锁权威是 StoreKit currentEntitlements + 服务端收据校验。 */
-      try { localStorage.setItem('yuanqi_local_purchases', JSON.stringify(Array.isArray(data) ? data : [])); } catch (e) {}
-      if (typeof window.__yqOnLocalRecords === 'function') { try { window.__yqOnLocalRecords(data); } catch (e) {} }
       return;
     }
     if (t === 'ready') {
@@ -204,116 +199,57 @@
     }
     if (t === 'purchased' || t === 'restored') {
       var list = Array.isArray(data) ? data : [];
-      var token = '', tid = '';
-      for (var i = 0; i < list.length; i++) {
-        if (list[i] && list[i].token) {
-          token = list[i].token;
-          tid = list[i].transactionId || '';
-          break;
-        }
-      }
-      if (!token) {
+      if (!list.length) {
         busy = false;
         /* 恢复购买但没有任何历史订单：静默处理 */
         if (t === 'restored' && typeof window.__yqOnPayFail === 'function') window.__yqOnPayFail('nothing');
         return;
       }
-      verifyReceipt(token, tid);
+      busy = false;
+      refreshLifetime();
+      if (typeof window.__yqOnPayDone === 'function') window.__yqOnPayDone(true);
       return;
     }
   }
 
-  /* ---------- 6. 服务端验单（严格：只有 Apple 权威确认才结算交易） ---------- */
-  /* 服务端确认成功后，才通知原生 finish 交易；transactionId 由原生缓存校验防伪造 */
-  function finishNativeTransaction(tid) {
-    if (!tid) return;
+  /* 让原生用 StoreKit currentEntitlements 刷新买断状态（会回调 window.__yqOnLifetime） */
+  function refreshLifetime() {
     try {
-      if (channel && typeof channel.finishTransaction === 'function') {
-        channel.finishTransaction(tid);
+      if (channel && typeof channel.checkLifetime === 'function') {
+        channel.checkLifetime();
         return;
       }
     } catch (e) {}
     try {
-      if (window.plus && plus.payment && plus.payment.getChannels) {
-        plus.payment.getChannels(function (chs) {
+      if (window.YQNative && YQNative.payment && YQNative.payment.getChannels) {
+        YQNative.payment.getChannels(function (chs) {
           var c = (chs || []).filter(function (x) { return x && x.id === 'appleiap'; })[0];
-          if (c && typeof c.finishTransaction === 'function') c.finishTransaction(tid);
+          if (c && typeof c.checkLifetime === 'function') c.checkLifetime();
         });
       }
     } catch (e) {}
   }
 
-  function verifyReceipt(token, tid) {
-    function done(ok, json) {
-      busy = false;
-      try {
-        if (ok) {
-          /* 免注册买断：有账号就更新账号信息；没账号（匿名买断）也不影响解锁 */
-          if (json && json.user) {
-            if (typeof ACCT_USER !== 'undefined') ACCT_USER = json.user;
-            if (typeof acctSaveToken === 'function' && typeof acctToken === 'function') {
-              acctSaveToken(acctToken(), json.user);
-            }
-            if (typeof msSaveEnt === 'function' && json.user.access) msSaveEnt(json.user.access);
-            if (typeof syncAcctUI === 'function') syncAcctUI();
-          }
-          /* ★ 服务端验单通过 → 现在才结算（finish）交易 */
-          finishNativeTransaction(tid);
-          /* ★ 免注册买断：让原生用 StoreKit currentEntitlements 注入 __yqLifetime。
-             这样即使没登录账号，msAccess() 也能立即判定为已买断。 */
-          try {
-            if (channel && typeof channel.checkLifetime === 'function') channel.checkLifetime();
-            else if (window.plus && plus.payment && plus.payment.getChannels) {
-              plus.payment.getChannels(function (chs) {
-                var c = (chs || []).filter(function (x) { return x && x.id === 'appleiap'; })[0];
-                if (c && typeof c.checkLifetime === 'function') c.checkLifetime();
-              });
-            }
-          } catch (e) {}
-        }
-      } catch (e) {}
-      if (typeof window.__yqOnPayDone === 'function') window.__yqOnPayDone(!!ok, json);
-      /* 无论成败都刷一次权限，把 paid_until 落到界面上 */
-      try { if (typeof msSync === 'function') msSync(); } catch (e) {}
-      try { if (typeof msRender === 'function') msRender(); } catch (e) {}
-    }
-
-    /* 优先用 account.js 的统一请求层（带 X-Token、主域名 + IP 兜底） */
-    if (typeof acctApi === 'function') {
-      acctApi('/billing/apple', { method: 'POST', body: { purchase_token: token } }).then(function (r) {
-        done(r.status === 200 && r.json && r.json.ok, r.json);
-      }).catch(function () { done(false, null); });
-      return;
-    }
-
-    /* 兜底：account.js 还没加载完时的裸请求 */
-    var base = (typeof YQ_API !== 'undefined') ? YQ_API : 'https://99hpwo.com/yuanqi/api';
-    var headers = { 'Content-Type': 'application/json', 'X-Platform': 'ios' };
-    try { var tk = localStorage.getItem('origin_token'); if (tk) headers['X-Token'] = tk; } catch (e) {}
-    fetch(base.replace(/\/$/, '') + '/billing/apple', {
-      method: 'POST', headers: headers, cache: 'no-store',
-      body: JSON.stringify({ purchase_token: token })
-    }).then(function (r) { return r.json().catch(function () { return null; }); })
-      .then(function (j) { done(!!(j && j.ok), j); })
-      .catch(function () { done(false, null); });
-  }
+  /* ---------- 6. 结算说明 ----------
+     非消耗型项目不等待服务端：原生在 StoreKit 校验通过后立即 finish 交易，
+     解锁状态以 currentEntitlements 为唯一权威。这里不再有收据上传逻辑。 */
 
   /* ---------- 7. 内购：H5 → 原生 ---------- */
   function shellSend(m) {
     try {
-      if (window.uni && window.uni.postMessage) { window.uni.postMessage({ data: m }); return true; }
+      if (window.YQHost && window.YQHost.postMessage) { window.YQHost.postMessage('msg', m); return true; }
     } catch (e) {}
     return false;
   }
 
-  /* 直连 plus.payment（页面里能拿到原生能力时首选，避开 uni.postMessage 的时机坑） */
+  /* 直连 YQNative.payment（页面里能拿到原生能力时首选，避开 postMessage 的时机坑） */
   function directChannel(cb) {
     if (channel) { cb(channel); return true; }
-    if (!window.plus || !plus.payment || !plus.payment.getChannels) return false;
+    if (!window.YQNative || !YQNative.payment || !YQNative.payment.getChannels) return false;
     if (channelTried) return false;
     channelTried = true;
     try {
-      plus.payment.getChannels(function (chs) {
+      YQNative.payment.getChannels(function (chs) {
         var c = (chs || []).filter(function (x) { return x && x.id === 'appleiap'; })[0] || null;
         channel = c;
         if (c) cb(c);
@@ -341,7 +277,7 @@
     });
   }
 
-  var AndroidBilling = {
+  var YQBilling = {
     refresh: function () {
       if (directChannel(function (c) { directProducts(c); })) return;
       shellSend({ t: 'refresh' });
@@ -400,17 +336,16 @@
     } catch (e) { shellSend({ t: 'restore' }); }
   }
 
-  window.AndroidBilling = AndroidBilling;
+  window.YQBilling = YQBilling;
 
-  /* 启动补单入口：原生把上次"扣款成功但没走到服务端确认"的未结算交易重新投递，
-     这里再走一遍严格验单；成功才 finish，避免用户付了钱拿不到会员。 */
-  window.__yqReplayPurchase = function (item) {
-    if (!item || !item.token) return;
-    try { verifyReceipt(item.token, item.transactionId || ''); } catch (e) {}
+  /* 交易状态变化（Ask to Buy 通过 / 家庭共享 / 退款）时，原生会投递一条记录，
+     这里只做一件事：重新问一次权益，界面跟着变。 */
+  window.__yqReplayPurchase = function () {
+    try { refreshLifetime(); } catch (e) {}
   };
 
-  /* 标记平台：account.js 靠它带 X-Platform: ios，服务端据此给 3 天试用 */
-  window.__billingPlatform = 'apple';
+  /* 主动刷新权益（付费墙打开、回到前台时调用） */
+  YQBilling.check = refreshLifetime;
 
   /* ---------- 8. 启动 ---------- */
   function boot() {
@@ -421,14 +356,9 @@
     setTimeout(mirrorToNative, 2000);
     setTimeout(mirrorToNative, 8000);
     /* 拉一次商品价目（买断卡片要显示 App Store 本地化价格） */
-    setTimeout(function () { try { AndroidBilling.refresh(); } catch (e) {} }, 1200);
-    /* 拉一次本机购买记录（原生 UserDefaults 落盘）镜像到 localStorage，供换机对账。
-       解锁不依赖它；仅作本地留存，真正权威是 StoreKit + 服务端收据校验。 */
-    setTimeout(function () {
-      try {
-        if (channel && typeof channel.localRecords === 'function') channel.localRecords();
-      } catch (e) {}
-    }, 1600);
+    setTimeout(function () { try { YQBilling.refresh(); } catch (e) {} }, 1200);
+    /* 启动即确认一次权益（只读 currentEntitlements，不弹 Apple ID 登录框） */
+    setTimeout(function () { try { refreshLifetime(); } catch (e) {} }, 1500);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
@@ -441,13 +371,13 @@
   });
   window.addEventListener('pagehide', mirrorToNative);
 
-  document.addEventListener('plusready', function () {
+  document.addEventListener('yqready', function () {
     pushInsets();
     setTimeout(pushInsets, 200);
-    try { AndroidBilling.refresh(); } catch (e) {}
+    try { YQBilling.refresh(); } catch (e) {}
   }, false);
 
   setTimeout(function () {
-    try { if (window.plus && plus.navigator) plus.navigator.closeSplashscreen(); } catch (e) {}
+    try { if (window.YQNative && YQNative.navigator) YQNative.navigator.closeSplashscreen(); } catch (e) {}
   }, 1500);
 })();

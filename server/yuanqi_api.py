@@ -3,8 +3,8 @@
 
 【商业模式】
   - 免费试用：新用户首次使用起 24 小时（服务端以注册时间/账号记录为准，客户端另有本地计时）
-  - 到期后锁定内容，注册并缴费（激活码 / 应用内购买）后开通
-  - 测试账号 9496352@qq.com 永久开通，用于审核与自测
+  - 到期后锁定内容，通过 App Store 一次性买断（Application 内购买）解锁
+  - 无后门账号：所有权限只能经 Apple 严格验单获得
 
 【接口】（nginx 把 /yuanqi/api/ 反代到 127.0.0.1:8113/，所以这里路由不带前缀）
   POST /register  {email, password, lang?}     → 注册（自动登录，开始 24h 试用）
@@ -12,12 +12,8 @@
   POST /logout    (X-Token)                    → 注销
   GET  /me        (X-Token)                    → {logged_in, user, access}
   GET  /access                                 → {server_now, trial_hours} 供客户端校时
-  POST /redeem    {code}        (X-Token)      → 激活码开通
   POST /billing/ack {product_id, purchase_token} (X-Token) → 应用内购买回执（Play 侧校验见下）
   POST /billing/apple {purchase_token} （X-Token 可选） → 苹果严格验单（免注册匿名买断也可通过）
-  POST /admin/grant  {email, days|forever}  (X-Admin)  → 人工开通（线下收款）
-  POST /admin/code   {days|forever, count, note} (X-Admin) → 批量生成激活码
-  GET  /admin/user   {email} (X-Admin)                → 查用户
   GET  /health
 
 【开通规则】
@@ -28,12 +24,9 @@
 【安全口径】
   - 密码只存 PBKDF2 加盐哈希，不存明文、不打日志；
   - token 为 secrets.token_urlsafe(32)，30 天过期，退出即删；
-  - 登录/注册/兑换按 IP 限流；
-  - 管理员接口需环境变量 YUANQI_ADMIN_TOKEN（不设则关闭）；
+  - 登录/注册按 IP 限流；
   - 邮箱只用于登录与客服，不与设备标识关联。
-  - ★ Google Play 上架：数字内容必须走 Google Play Billing。billing/ack 目前只落库，
-    真正校验需在服务器放 Play 服务账号 JSON 并调用 purchases.products.get，
-    客户端购买成功后由 Java 侧 acknowledge（见 android/README-BILLING.md）。
+  - 数字商品只走 App Store 内购：/billing/apple 用 App Store Server API 严格验单。
 
 【部署】
   1) pip install flask werkzeug
@@ -49,8 +42,6 @@
        }
   5) 前端 assets/account.js 里 YQ_API 改成 https://你的域名/yuanqi/api
      ★ 正式环境必须走 https，明文 http 传密码等于没加密。
-  6) 设管理员口令（生成激活码 / 人工开通）：
-       export YUANQI_ADMIN_TOKEN='一串足够长的随机字符'
 """
 import os
 import re
@@ -93,12 +84,7 @@ def trial_hours():
         pass
     return TRIAL_HOURS
 
-ADMIN_TOKEN = os.environ.get("YUANQI_ADMIN_TOKEN", "").strip()
 EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]{2,}$")
-
-# 测试账号：永久开通，用于商店审核与自测（每次启动校准密码与权限）
-TEST_EMAIL = "9496352@qq.com"
-TEST_PWD = "623000"
 
 app = Flask(__name__)
 
@@ -110,11 +96,6 @@ MSG = {
     "bad_login": ("邮箱或密码不对", "Wrong email or password"),
     "need_token": ("登录已过期，请重新登录", "Session expired — please sign in again"),
     "too_many": ("操作太频繁，请稍后再试", "Too many attempts — please try again later"),
-    "code_bad": ("激活码无效或已被使用", "This activation code is invalid or already used"),
-    "code_used": ("这个激活码已经被其他账号使用", "This code has been used by another account"),
-    "no_code": ("请输入激活码", "Please enter your activation code"),
-    "admin_off": ("未开启管理接口", "Admin API is disabled"),
-    "forbidden": ("没有权限", "Not allowed"),
 }
 
 
@@ -199,22 +180,9 @@ def init_db():
     cols = {r["name"] for r in c.execute("PRAGMA table_info(users)")}
     for name, decl in (("plan", "TEXT DEFAULT 'trial'"),
                        ("trial_end", "INTEGER"),
-                       ("paid_until", "INTEGER"),
-                       ("is_admin", "INTEGER DEFAULT 0")):
+                       ("paid_until", "INTEGER")):
         if name not in cols:
             c.execute("ALTER TABLE users ADD COLUMN %s %s" % (name, decl))
-
-    # 测试账号：存在则校准为永久开通 + 固定密码
-    u = c.execute("SELECT * FROM users WHERE email=?", (TEST_EMAIL,)).fetchone()
-    if not u:
-        c.execute("""INSERT INTO users(email,pwd,created_at,last_login,plan,trial_end,paid_until,is_admin)
-                     VALUES(?,?,?,?,?,?,?,?)""",
-                  (TEST_EMAIL, generate_password_hash(TEST_PWD), iso(), None,
-                   "pro", None, None, 1))
-    else:
-        c.execute("""UPDATE users SET pwd=?, plan='pro', paid_until=NULL, is_admin=1
-                     WHERE id=?""",
-                  (generate_password_hash(TEST_PWD), u["id"]))
 
     c.commit()
     c.close()
@@ -283,7 +251,6 @@ def parse_iso(s):
 def access_of(u):
     """把用户记录翻译成前端可直接用的权限结果。"""
     now = now_ts()
-    admin = bool(u["is_admin"]) if "is_admin" in u.keys() else False
     plan = (u["plan"] or "trial") if "plan" in u.keys() else "trial"
     paid_until = u["paid_until"] if "paid_until" in u.keys() else None
 
@@ -316,7 +283,6 @@ def public_user(r):
         "last_login": r["last_login"],
         "plan": (r["plan"] if "plan" in r.keys() else "trial") or "trial",
         "paid_until": (r["paid_until"] if "paid_until" in r.keys() else None),
-        "is_admin": bool(r["is_admin"]) if "is_admin" in r.keys() else False,
         "access": access_of(r),
     }
 
@@ -333,11 +299,6 @@ def cors(resp):
 def _cors(resp):
     return cors(resp)
 
-
-def admin_ok():
-    if not ADMIN_TOKEN:
-        return False
-    return (request.headers.get("X-Admin") or "").strip() == ADMIN_TOKEN
 
 
 def grant(c, uid, days=None, forever=False):
@@ -399,7 +360,7 @@ def _register_or_login(existing_only):
             c.close()
             return jsonify({"error": msg("exists", lang), "error_en": MSG["exists"][1]}), 409
         trial_end = now_ts() + trial_hours() * 3600
-        c.execute("""INSERT INTO users(email,pwd,created_at,last_login,plan,trial_end,is_admin)
+        c.execute("""INSERT INTO users(email,pwd,created_at,last_login,plan,trial_end)
                      VALUES(?,?,?,?,?,?,?)""",
                   (email, generate_password_hash(pwd), iso(), iso(), "trial", trial_end, 0))
         c.commit()
@@ -453,42 +414,6 @@ def me():
                     "server_now": now_ts()})
 
 
-@app.route("/redeem", methods=["POST", "OPTIONS"])
-def redeem():
-    if request.method == "OPTIONS":
-        return ("", 204)
-    lang = want_lang()
-    ip = client_ip()
-    if not rate_ok(ip, "redeem"):
-        return jsonify({"error": msg("too_many", lang), "error_en": MSG["too_many"][1]}), 429
-    u = user_by_token(get_token())
-    if not u:
-        return jsonify({"error": msg("need_token", lang), "error_en": MSG["need_token"][1]}), 401
-
-    d = request.get_json(silent=True) or {}
-    code = (d.get("code") or "").strip().upper().replace(" ", "")
-    if not code:
-        return jsonify({"error": msg("no_code", lang), "error_en": MSG["no_code"][1]}), 400
-
-    c = db()
-    row = c.execute("SELECT * FROM codes WHERE code=?", (code,)).fetchone()
-    if not row:
-        c.close()
-        return jsonify({"error": msg("code_bad", lang), "error_en": MSG["code_bad"][1]}), 404
-    if row["used_by"] and row["used_by"] != u["id"]:
-        c.close()
-        return jsonify({"error": msg("code_used", lang), "error_en": MSG["code_used"][1]}), 409
-
-    forever = not row["days"] or row["days"] <= 0
-    grant(c, u["id"], days=row["days"], forever=forever)
-    c.execute("UPDATE codes SET used_by=?, used_at=? WHERE code=?", (u["id"], iso(), code))
-    c.commit()
-    u2 = c.execute("SELECT * FROM users WHERE id=?", (u["id"],)).fetchone()
-    user = public_user(u2)
-    c.close()
-    return jsonify({"ok": True, "user": user, "access": user["access"]})
-
-
 @app.route("/billing/ack", methods=["POST", "OPTIONS"])
 def billing_ack():
     """应用内购买回执。
@@ -512,80 +437,6 @@ def billing_ack():
     c.close()
     return jsonify({"ok": True, "status": "pending_verify",
                     "note": "Purchase recorded. Entitlement is granted after server-side verification."})
-
-
-# ---------------- 管理接口（线下收款后开通 / 发激活码）----------------
-@app.route("/admin/grant", methods=["POST", "OPTIONS"])
-def admin_grant():
-    if request.method == "OPTIONS":
-        return ("", 204)
-    if not ADMIN_TOKEN:
-        return jsonify({"error": msg("admin_off", "zh")}), 503
-    if not admin_ok():
-        return jsonify({"error": msg("forbidden", "zh")}), 403
-    d = request.get_json(silent=True) or {}
-    email = (d.get("email") or "").strip().lower()
-    forever = bool(d.get("forever"))
-    days = int(d.get("days") or 0)
-    c = db()
-    u = c.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
-    if not u:
-        c.close()
-        return jsonify({"error": "no_user"}), 404
-    until = grant(c, u["id"], days=days, forever=forever)
-    c.commit()
-    u2 = c.execute("SELECT * FROM users WHERE id=?", (u["id"],)).fetchone()
-    user = public_user(u2)
-    c.close()
-    return jsonify({"ok": True, "email": email,
-                    "plan": "lifetime" if forever else "pro",
-                    "paid_until": iso(datetime.datetime.fromtimestamp(until, datetime.timezone.utc)) if until else None,
-                    "user": user})
-
-
-@app.route("/admin/code", methods=["POST", "OPTIONS"])
-def admin_code():
-    if request.method == "OPTIONS":
-        return ("", 204)
-    if not ADMIN_TOKEN:
-        return jsonify({"error": msg("admin_off", "zh")}), 503
-    if not admin_ok():
-        return jsonify({"error": msg("forbidden", "zh")}), 403
-    d = request.get_json(silent=True) or {}
-    forever = bool(d.get("forever", True))
-    days = 0 if forever else int(d.get("days") or 365)
-    count = max(1, min(200, int(d.get("count") or 1)))
-    note = (d.get("note") or "")[:80]
-
-    c = db()
-    out = []
-    for _ in range(count):
-        code = "ORIGIN-" + "-".join(
-            "".join(secrets.choice("ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(4))
-            for _ in range(3))
-        c.execute("""INSERT OR IGNORE INTO codes(code,plan,days,note,created_at)
-                     VALUES(?,?,?,?,?)""", (code, "pro", days, note, iso()))
-        out.append(code)
-    c.commit()
-    c.close()
-    return jsonify({"ok": True, "codes": out, "forever": forever, "days": days})
-
-
-@app.route("/admin/user", methods=["GET", "OPTIONS"])
-def admin_user():
-    if request.method == "OPTIONS":
-        return ("", 204)
-    if not ADMIN_TOKEN:
-        return jsonify({"error": msg("admin_off", "zh")}), 503
-    if not admin_ok():
-        return jsonify({"error": msg("forbidden", "zh")}), 403
-    email = (request.args.get("email") or "").strip().lower()
-    c = db()
-    u = c.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
-    c.close()
-    if not u:
-        return jsonify({"error": "no_user"}), 404
-    return jsonify({"user": public_user(u)})
 
 
 @app.route("/billing/apple", methods=["POST", "OPTIONS"])

@@ -104,7 +104,7 @@ window.addEventListener('DOMContentLoaded', function () {
   showMenu2();
 });
 
-/* ---------- 安卓返回键 ----------
+/* ---------- 返回键 ----------
    返回优先级：星球详情页 → 退出全屏 → 真实比例里退出选中 → 交给系统退出 App */
 window.handleBack = function () {
   const zv = document.getElementById('zoom-view');

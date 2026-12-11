@@ -1,8 +1,8 @@
 import Foundation
 
 /// 在页面任何脚本之前注入的桥接层。
-/// 目标：让 ios-hbuilderx/hybrid/html 里的 H5 一行都不用改，
-/// 就能以为自己跑在 HBuilderX/plus 环境里。
+/// 为 H5 提供本 App 自己的原生桥：本地存储、App Store 内购、外链、安全区。
+/// 全部能力走 WKWebView 的 messageHandler，与任何第三方运行时无关。
 enum BridgeJS {
     static let source: String = """
     (function(){
@@ -11,8 +11,8 @@ enum BridgeJS {
         try { window.webkit.messageHandlers.yuanqi.postMessage(o); } catch(e){}
       }
 
-      /* ---------- 1. plus.storage → localStorage（WKWebView 自带持久化） ---------- */
-      var PREFIX = 'plus.';
+      /* ---------- 1. 本地存储 → localStorage（WKWebView 自带持久化） ---------- */
+      var PREFIX = 'yq.';
       var storage = {
         getItem: function(k){ try { return localStorage.getItem(PREFIX + k); } catch(e){ return null; } },
         setItem: function(k,v){ try { localStorage.setItem(PREFIX + k, String(v)); } catch(e){} },
@@ -37,10 +37,10 @@ enum BridgeJS {
         }
       };
 
-      /* ---------- 2. plus.runtime / navigator ---------- */
+      /* ---------- 2. 运行时 / 安全区 ---------- */
       var runtime = {
         openURL: function(url){ send({t:'open', url:String(url)}); },
-        appInfo: function(){ return { appid: '__UNI__E57BBE1', version: '3.4.0' }; }
+        appInfo: function(){ return { appid: 'com.jianwu.yuanqi', version: '1.0' }; }
       };
       var navigatorPlus = {
         getSafeAreaInsets: function(){
@@ -52,7 +52,7 @@ enum BridgeJS {
         setStatusBarBackground: function(){}
       };
 
-      /* ---------- 3. plus.payment.appleiap ---------- */
+      /* ---------- 3. App Store 内购（appleiap） ---------- */
       function channel(){
         return {
           id: 'appleiap',
@@ -98,7 +98,7 @@ enum BridgeJS {
         }
       };
 
-      /* ---------- 4. plus.webview（uni.webview.js 需要） ---------- */
+      /* ---------- 4. WebView 占位（供 H5 能力检测） ---------- */
       var stubWebview = {
         id: 'yuanqi-main',
         parent: function(){ return null; },
@@ -114,8 +114,8 @@ enum BridgeJS {
         postMessageToUniNView: function(){}
       };
 
-      /* ---------- 5. 组装 window.plus ---------- */
-      var plus = {
+      /* ---------- 5. 组装 window.YQNative ---------- */
+      var YQNative = {
         runtime: runtime,
         navigator: navigatorPlus,
         storage: storage,
@@ -125,22 +125,24 @@ enum BridgeJS {
         device: { uuid: 'native' },
         version: { source: 'app' }
       };
-      window.plus = plus;
+      window.YQNative = YQNative;
 
-      /* ---------- 6. Android 桥（bridge-ios.js 会补，这里给兜底） ---------- */
+      /* ---------- 6. 宿主桥（bridge-ios.js 会补，这里给兜底） ---------- */
       window.__yqOpen = function(url){
         send({t:'open', url:String(url)});
         return true;
       };
-      window.Android = window.Android || {
+      window.YQHost = window.YQHost || {
         openUrl: function(url){ send({t:'open', url:String(url)}); },
-        setImmersive: function(on){ send({t:'immersive', on: !!on}); }
+        setImmersive: function(on){ send({t:'immersive', on: !!on}); },
+        setOrientation: function(){},
+        postMessage: function(t, d){ send({t:String(t), data:d}); }
       };
       window.__billingPlatform = 'apple';
 
       /* ---------- 7. 原生 → H5 的内购回传处理 ----------
          注意：bridge-ios.js 自己会定义 window.__billing 处理业务回调，
-         所以这里用独立入口 __nativeBilling，只驱动 plus.payment 的回调，
+         所以这里用独立入口 __nativeBilling，只驱动 YQNative.payment 的回调，
          后续由 bridge-ios.js 的 emitLocal → handleBilling 完成业务闭环。 */
       window.__nativeBilling = function(json){
         var obj = null;
@@ -167,11 +169,11 @@ enum BridgeJS {
         }
       };
 
-      /* ---------- 8. 触发 plusready，让 H5 的 plus 逻辑启动 ---------- */
+      /* ---------- 8. 触发 yqready，让 H5 的原生桥逻辑启动 ---------- */
       setTimeout(function(){
         try {
-          document.dispatchEvent(new Event('plusready'));
-          window.dispatchEvent(new Event('plusready'));
+          document.dispatchEvent(new Event('yqready'));
+          window.dispatchEvent(new Event('yqready'));
         } catch(e){}
       }, 0);
     })();

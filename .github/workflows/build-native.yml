@@ -16,7 +16,7 @@ on:
       changelog:
         description: "TestFlight 更新说明"
         required: false
-        default: "源起 3.4.0 原生版"
+        default: "源起 1.0 原生版"
 
 jobs:
   build:

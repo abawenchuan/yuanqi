@@ -1,9 +1,10 @@
 /* ============ 隐私政策：内容 + 渲染（APP 内浮层 / 独立网页共用） ============
    原则：只有一份文案，APP 内 showPrivacy() 与 privacy.html 都调用 renderPrivacy()，
    改内容只改这里，不会出现两处说法不一致。
-   文案口径必须和实际行为对上：不注册时不收集任何个人信息；注册只存邮箱 + 密码哈希。 */
+   文案口径必须和实际行为对上：本软件不设账号，不收集邮箱 / 手机号 / 密码，也不上传任何个人信息。
+   iOS 的买断权益只存在于 Apple 的 StoreKit，本地只存试用开始时间与语言偏好。 */
 
-const PRIVACY_UPDATED = '2026-12-08';
+const PRIVACY_UPDATED = '2026-12-12';
 const PRIVACY_ORG = '王建武';   // 开发者（个人开发者，无公司主体）
 const PRIVACY_CREATOR = 'Wang Jianwu';   // 英文版开发者名
 const PRIVACY_APP = '源起（Origin）';
@@ -17,7 +18,7 @@ const PRIVACY = {
     sections: [
       { h: '一、我们是谁', blocks: [
         { p: `${PRIVACY_APP} 由个人开发者${PRIVACY_ORG}（以下简称"我们"）开发和运营。本政策说明我们如何对待你在使用本软件时涉及的信息。` },
-        { p: '一句话概括：<b>本软件免注册、下载即用，你不注册也能完整试用；账号注册完全自愿，只有你主动注册时才会保存邮箱和一个无法还原的密码哈希。</b>' }
+        { p: '一句话概括：<b>本软件不需要注册，我们也不建立任何账号。你不用填邮箱、不用设密码；免费试用结束后，用你的 Apple ID 在 App Store 内购一次买断即可永久使用。</b>' }
       ]},
       { h: '二、我们不收集什么', blocks: [
         { p: '本软件没有广告 SDK、没有统计 SDK、没有第三方登录，下列信息我们从不读取、不上传：' },
@@ -30,57 +31,55 @@ const PRIVACY = {
           '你的浏览记录、使用时长画像'
         ]}
       ]},
-      { h: '三、注册账号时我们保存什么', blocks: [
-        { p: '注册与登录完全自愿。只有你主动填写并提交时，才会产生下列数据：' },
+      { h: '三、我们不建立账号，也不保存你的身份信息', blocks: [
+        { p: '本软件没有注册 / 登录功能，因此<b>不存在账号，也就不存在邮箱、手机号、密码、会话凭据</b>。下列信息只留在你自己的设备上，不会上传到我们的服务器：' },
         { table: {
-          head: ['信息', '是否保存', '用途', '保存位置与形式'],
+          head: ['信息', '是否上传', '用途', '保存位置'],
           rows: [
-            ['邮箱地址', '是', '作为账号名，用于登录与找回账号', '我们的服务器（中国境内）'],
-            ['密码', '仅哈希', '校验登录身份', '服务端只保存 PBKDF2 加盐哈希，不保存明文，任何人（包括我们）都无法还原'],
-            ['注册时间 / 最近登录时间', '是', '账号安全与客服核查', '我们的服务器'],
-            ['登录凭证 token', '是', '保持登录状态（30 天有效，退出即失效）', '你的设备本地 + 服务器会话表'],
-            ['界面语言偏好', '是', '记住你选的语言', '仅保存在你的设备本地，不上传']
+            ['首次打开时间', '否', '计算 3 天免费试用是否到期', '仅本机（App 内部存储）'],
+            ['界面语言偏好', '否', '记住你选的语言', '仅本机'],
+            ['内购权益', '由 Apple 保存', '判定是否已买断', 'Apple 的 StoreKit，我们不接收、不存储']
           ]
         }},
-        { p: '未注册时，软件的全部功能（元素周期表、原子 / 分子 3D 模型、太阳系）均可正常使用，不产生任何账号数据。' }
+        { p: '换句话说：即使你把我们的服务器全部关掉，已买断的用户照样能解锁全部内容——因为解锁凭据在你自己的 Apple ID 里。' }
       ]},
       { h: '四、试用与付费', blocks: [
-        { p: '本软件免注册、下载即用，提供 3 天全功能免费试用（iOS 版 3 天 / 安卓版 24 小时）。试用结束后，可一次性买断永久使用，无需注册账号。' },
-        { p: 'iOS 版通过 App Store 内购完成一次性买断（非消耗型项目，不是订阅、不会自动续费）。购买资格以你的 Apple ID 购买记录为准，换设备后用同一 Apple ID 点「恢复购买」即可找回。我们服务端仅做购买凭证的真实性校验与交易台账记录，不因买断而收集你的个人信息。' },
-        { p: '如你自愿注册账号，我们只保存账号的会员状态（试用开始时间、开通方式与有效期），不记录你的浏览内容；未注册用户的试用计时仅保存在本设备。' }
+        { p: '下载即用，首次打开起提供 3 天全功能免费试用。试用结束后，可一次性买断永久使用。' },
+        { p: 'iOS 版通过 App Store 内购完成一次性买断（非消耗型项目，不是订阅、不会自动续费）。购买与权益完全由 Apple 处理：资格以你的 Apple ID 购买记录为准，换设备后用同一 Apple ID 点「恢复购买」即可找回。' },
+        { p: '我们<b>不接收也不存储</b>你的收据、订单号或支付信息；App 只在你的设备上向 StoreKit 查询「这个 Apple ID 是否已买断」，查询结果不离开设备。' }
       ]},
       { h: '五、信息如何使用', blocks: [
-        { p: '上述信息仅用于：① 完成注册、登录与身份校验；② 在你忘记密码或账号异常时提供客服支持；③ 满足法律法规对账号实名与日志留存的要求。' },
-        { p: '我们<b>不会</b>将这些信息用于广告投放、用户画像、算法推荐，也不会出售、出租或以任何形式提供给第三方。' }
+        { p: '本机保存的两项信息（试用开始时间、语言偏好）只用于本机判断试用是否到期、界面显示什么语言，不上传、不共享。' },
+        { p: '我们<b>不会</b>收集或使用你的信息用于广告投放、用户画像、算法推荐，也不会出售、出租或以任何形式提供给第三方。' }
       ]},
       { h: '六、权限说明', blocks: [
-        { p: '本软件仅申请两项系统权限，均与"联网"有关，不涉及隐私数据：' },
+        { p: '本软件只使用一项与网络相关的能力，不申请相机、麦克风、相册、定位、通讯录等任何隐私权限：' },
         { table: {
-          head: ['权限', '用途', '是否可拒绝'],
+          head: ['能力', '用途', '是否可拒绝'],
           rows: [
-            ['INTERNET（访问网络）', '注册 / 登录、打开隐私政策与官网页面', '可拒绝，拒绝后仅影响账号相关功能，离线科普内容照常可用'],
-            ['ACCESS_NETWORK_STATE（网络状态）', '判断当前是否联网，避免无网时反复重试', '可拒绝，仅影响网络状态提示']
+            ['访问网络', '打开用户协议 / 隐私政策 / 官网页面、加载天文图片素材', '可拒绝，拒绝后离线科普内容照常可用'],
+            ['本机存储（App 沙盒内）', '保存试用开始时间与语言偏好', '随 App 一起删除']
           ]
         }}
       ]},
       { h: '七、存储与安全', blocks: [
-        { p: '账号数据存放在我们自建的服务器（位于中国境内），不存放在任何第三方云平台。传输过程使用 HTTPS 加密（正式环境）；密码使用 PBKDF2 加盐哈希；登录 token 为随机生成的 32 字节串，30 天过期，退出登录即刻作废。' },
-        { p: '尽管我们采取了上述措施，互联网上没有绝对安全的环境。请勿使用与其他网站相同的密码。' }
+        { p: '本软件不设服务器账号库，因此我们这边没有任何可供泄露的账号数据。设备上的两项本地信息位于 App 沙盒内，随 App 一起删除。' },
+        { p: '打开外链时使用 HTTPS 加密传输。内购交易全程由 Apple 处理，我们不接触支付信息。' }
       ]},
       { h: '八、你的权利', blocks: [
         { p: '你可以随时：' },
         { ul: [
-          '查询 / 更正：在账号面板查看当前登录邮箱，或来信更正',
-          '退出登录：APP 内一键退出，立即清除本机登录凭证',
-          '删除数据 / 注销账号：发送邮件至 ' + PRIVACY_MAIL + '，注明注册邮箱，我们将在 7 个工作日内删除你的账号及全部关联数据（邮箱、密码哈希、会话记录）',
-          '撤回同意：不再登录并申请注销即可'
+          '查看：本机只存了试用开始时间与语言偏好，没有可查询的个人资料',
+          '清除：删除 App 即清除全部本地数据（试用计时随之重置）',
+          '管理购买：购买记录在 Apple 侧，可在 App Store 的「账户 → 购买记录」查看，退款按 Apple 的流程申请',
+          '联系我们：对隐私有任何疑问，发邮件到 ' + PRIVACY_MAIL
         ]}
       ]},
       { h: '九、数据保留期限', blocks: [
-        { p: '账号数据在你账号存续期间保留。注销后 30 天内从生产库与备份中删除。未注册用户不产生任何需要保留的数据。' }
+        { p: '我们不保留任何账号数据，因为从来不建立账号。设备上的本地信息在你删除 App 时一并消失。购买记录由 Apple 依据其政策保存。' }
       ]},
       { h: '十、未成年人保护', blocks: [
-        { p: '本软件是面向大众的科学教育工具，内容适合全年龄使用。我们不会主动收集未成年人的个人信息；未满 14 周岁的用户请在监护人同意并指导下注册账号。若监护人发现未成年人未经同意注册，可来信要求删除。' }
+        { p: '本软件是面向大众的科学教育工具，内容适合全年龄使用，且不收集任何个人信息，因此未成年人可以放心使用。若家长对内容有疑问，欢迎来信沟通。' }
       ]},
       { h: '十一、政策更新', blocks: [
         { p: '本政策如有实质性变更，我们会在 APP 内"关于"页与官网同步更新并标注更新日期。继续使用即视为接受更新后的政策。' }
@@ -112,57 +111,55 @@ const PRIVACY = {
           'Browsing history or usage profiles'
         ]}
       ]},
-      { h: '3. What we store if you register', blocks: [
-        { p: 'Registration is entirely optional. The following data exists only if you type it in and submit it:' },
+      { h: '3. There is no account, and we store no identity data', blocks: [
+        { p: 'The app has no sign-up or sign-in, so <b>there is no account — and therefore no email, phone number, password or session token</b>. The only information involved stays on your own device and is never uploaded:' },
         { table: {
-          head: ['Data', 'Stored?', 'Purpose', 'Where / how'],
+          head: ['Data', 'Uploaded?', 'Purpose', 'Where it lives'],
           rows: [
-            ['Email address', 'Yes', 'Account name for sign-in and recovery', 'Our own server (in China)'],
-            ['Password', 'Hash only', 'Verify your identity at sign-in', 'PBKDF2 salted hash only — never plaintext; not reversible by anyone, including us'],
-            ['Sign-up / last sign-in time', 'Yes', 'Account security and support', 'Our own server'],
-            ['Session token', 'Yes', 'Keep you signed in (valid 30 days; revoked on sign-out)', 'Your device + our session table'],
-            ['Language preference', 'Yes', 'Remember your chosen language', 'Stored only on your device, never uploaded']
+            ['First-launch time', 'No', 'Work out whether the 3-day trial has ended', 'On device only (app storage)'],
+            ['Language preference', 'No', 'Remember the language you picked', 'On device only'],
+            ['Purchase entitlement', 'Held by Apple', 'Decide whether the app is unlocked', "Apple's StoreKit — we never receive or store it"]
           ]
         }},
-        { p: 'Without an account, every feature (periodic table, atom / molecule 3D models, solar system) works normally and no account data is created.' }
+        { p: 'In practice: our servers could be shut down entirely and a paying user would still be unlocked, because the entitlement lives in their own Apple ID.' }
       ]},
       { h: '4. Trial and payment', blocks: [
-        { p: 'The app needs no sign-up — download and use it. It includes a 3-day full-feature free trial on iOS (24 hours on Android). After the trial, you can buy a lifetime unlock with no account required.' },
-        { p: 'On iOS the lifetime unlock is a one-time in-app purchase (non-consumable — not a subscription, no automatic renewal). Your entitlement is tied to your Apple ID; on another device, use the same Apple ID and tap Restore Purchases. Our server only verifies the purchase credential and keeps a transaction ledger — buying does not collect any personal information about you.' },
-        { p: 'If you voluntarily create an account, we store only your entitlement status (trial start, activation method, expiry) — never what you browse. For guests the trial timer lives on your device only.' }
+        { p: 'Download and use it: the first launch starts a 3-day full-feature trial. After that, a one-time purchase unlocks everything for good.' },
+        { p: 'On iOS the unlock is a one-time in-app purchase (non-consumable — not a subscription, no automatic renewal). Apple handles the entire transaction: your entitlement follows your Apple ID, and on another device you tap Restore Purchases.' },
+        { p: 'We <b>never receive or store</b> your receipt, order ID or payment details. The app only asks StoreKit, on your device, whether this Apple ID already owns the unlock; the answer never leaves the device.' }
       ]},
       { h: '5. How we use it', blocks: [
-        { p: 'Only to: (a) register you, sign you in and verify identity; (b) support you when you forget your password or notice unusual activity; (c) meet legal record-keeping requirements.' },
-        { p: 'We <b>never</b> use this data for advertising, profiling or algorithmic recommendations, and we never sell, rent or share it with third parties.' }
+        { p: 'The two pieces of local data (trial start, language) are used only on your device to decide whether the trial is over and which language to show. They are never uploaded or shared.' },
+        { p: 'We <b>never</b> use any data for advertising, profiling or recommendations, and we never sell, rent or share it with third parties.' }
       ]},
       { h: '6. Permissions', blocks: [
-        { p: 'The app requests two permissions, both network-related. Neither touches personal data:' },
+        { p: 'The app uses one network capability and requests no camera, microphone, photo library, location or contacts access:' },
         { table: {
-          head: ['Permission', 'Purpose', 'Optional?'],
+          head: ['Capability', 'Purpose', 'Optional?'],
           rows: [
-            ['INTERNET', 'Register / sign in, open policy and website pages', 'Yes — if denied, only account features are affected; offline science content still works'],
-            ['ACCESS_NETWORK_STATE', 'Detect connectivity to avoid pointless retries', 'Yes — only affects the connection notice']
+            ['Network access', 'Open the terms / privacy / website pages and load astronomy imagery', 'Yes — offline science content still works'],
+            ['Local app storage (sandbox)', 'Keep the trial start time and language preference', 'Removed together with the app']
           ]
         }}
       ]},
       { h: '7. Storage and security', blocks: [
-        { p: 'Account data is stored on our own server located in China — not on any third-party cloud. Traffic uses HTTPS in production; passwords are PBKDF2 salted hashes; session tokens are random 32-byte strings that expire after 30 days and are revoked immediately on sign-out.' },
-        { p: 'No system is perfectly secure. Please do not reuse a password from another service.' }
+        { p: 'Because there is no account database, there is no account data on our side that could leak. The two local values live inside the app sandbox and disappear with the app.' },
+        { p: 'External pages are opened over HTTPS. The purchase is handled entirely by Apple; we never touch payment details.' }
       ]},
       { h: '8. Your rights', blocks: [
         { p: 'At any time you may:' },
         { ul: [
-          'Access / correct: view the signed-in email in the account panel, or email us to correct it',
-          'Sign out: one tap in the app wipes the local token immediately',
-          'Delete / close your account: email ' + PRIVACY_MAIL + ' from your registered address; we delete the account and all associated data (email, password hash, sessions) within 7 business days',
-          'Withdraw consent: simply stop signing in and request deletion'
+          'Inspect: the device holds only a trial timestamp and a language code — there is no profile to look up',
+          'Erase: deleting the app removes all local data (the trial timer resets with it)',
+          'Manage purchases: records sit with Apple under App Store → Account → Purchase History; refunds follow Apple\'s process',
+          'Contact us: email ' + PRIVACY_MAIL + ' with any privacy question'
         ]}
       ]},
       { h: '9. Retention', blocks: [
-        { p: 'Account data is kept while your account exists, and is removed from production and backups within 30 days of deletion. Users without an account generate no retained data.' }
+        { p: 'We retain nothing, because we never create an account. Local values disappear when you delete the app. Purchase records are kept by Apple under its own policies.' }
       ]},
       { h: '10. Children', blocks: [
-        { p: 'This is a general-audience science education app suitable for all ages. We do not knowingly collect personal data from children. Users under 14 should register only with a parent or guardian\'s consent and guidance; guardians may email us to have such an account deleted.' }
+        { p: 'This is a general-audience science education app suitable for all ages. It collects no personal information at all, so it is safe for younger users. Parents with content questions are welcome to write to us.' }
       ]},
       { h: '11. Changes', blocks: [
         { p: 'If this policy changes materially we will update it here, in the in-app About page, and on the website, with a new effective date. Continued use means you accept the updated policy.' }

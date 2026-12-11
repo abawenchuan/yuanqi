@@ -2449,7 +2449,7 @@ function openTrueView() {
   let fsNative = false;
   function tvSysImmersive(on) {
     try {
-      if (window.Android && typeof Android.setImmersive === 'function') Android.setImmersive(!!on);
+      if (window.YQHost && typeof YQHost.setImmersive === 'function') YQHost.setImmersive(!!on);
     } catch (_) {}
   }
   function tvIsFs() { return wrap.classList.contains('solar-fs'); }
@@ -2457,12 +2457,12 @@ function openTrueView() {
      网页里退而用 Fullscreen API 的方向锁。 */
   function tvSysOrientation(on) {
     try {
-      if (window.Android && typeof Android.setOrientation === 'function') {
-        Android.setOrientation(on ? 'landscape' : 'portrait');
+      if (window.YQHost && typeof YQHost.setOrientation === 'function') {
+        YQHost.setOrientation(on ? 'landscape' : 'portrait');
       }
     } catch (_) {}
     try {
-      if (!window.Android && screen.orientation) {
+      if (!window.YQHost && screen.orientation) {
         if (on) {
           if (screen.orientation.lock) {
             const pr = screen.orientation.lock('landscape');
@@ -2541,7 +2541,7 @@ function openTrueView() {
     document.body.classList.remove('solar-fs-on');
   };
 
-  /* 安卓返回键：全屏 → 退出全屏；有选中天体 → 退回太阳全景；否则交给系统 */
+  /* 返回键：全屏 → 退出全屏；有选中天体 → 退回太阳全景；否则交给系统 */
   window.tvBack = function () {
     if (tvIsFs()) { tvSetFs(false); return true; }
     if (focusName) {
