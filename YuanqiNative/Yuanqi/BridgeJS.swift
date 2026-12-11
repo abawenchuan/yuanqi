@@ -42,7 +42,7 @@ enum BridgeJS {
         openURL: function(url){ send({t:'open', url:String(url)}); },
         appInfo: function(){ return { appid: 'com.jianwu.yuanqi', version: '1.0' }; }
       };
-      var navigatorPlus = {
+      var yqNavigator = {
         getSafeAreaInsets: function(){
           return { top: 0, bottom: 0, left: 0, right: 0 };
         },
@@ -110,14 +110,13 @@ enum BridgeJS {
       var webview = {
         currentWebview: function(){ return stubWebview; },
         getLaunchWebview: function(){ return stubWebview; },
-        getWebviewById: function(){ return null; },
-        postMessageToUniNView: function(){}
+        getWebviewById: function(){ return null; }
       };
 
       /* ---------- 5. 组装 window.YQNative ---------- */
       var YQNative = {
         runtime: runtime,
-        navigator: navigatorPlus,
+        navigator: yqNavigator,
         storage: storage,
         payment: payment,
         webview: webview,

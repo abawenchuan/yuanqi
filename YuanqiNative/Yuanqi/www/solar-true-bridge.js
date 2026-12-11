@@ -126,7 +126,7 @@
 
     document.body.appendChild(ov);
 
-    // 隐藏底层 UI，避免透出
+    // 覆盖层打开时标记状态，供底层样式让位
     try { document.body.classList.add('stv-open'); } catch (_) {}
   }
 

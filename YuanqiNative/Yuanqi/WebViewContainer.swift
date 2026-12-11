@@ -18,9 +18,9 @@ struct WebViewContainer: UIViewRepresentable {
         let contentController = WKUserContentController()
         contentController.add(context.coordinator, name: "yuanqi")
         // 注入 mock 桥：在任何页面脚本之前执行
-        /* iPadOS 13+ 的 UA 伪装成 Macintosh，H5 只能靠 maxTouchPoints 猜平板，
-           个别情况会漏判 → iPad 横屏误套 460px 手机画幅（显示成居中的竖屏）。
-           这里用 UIKit 的 idiom 在文档开始前显式注入 __yqIsPad，100% 可靠。 */
+        /* iPadOS 13+ 会将 UA 报告为 Macintosh，仅靠 maxTouchPoints 判断平板
+           个别情况会漏判 → iPad 横屏误用手机画幅。
+           这里用 UIKit 的 idiom 在文档开始前显式注入 __yqIsPad，可靠识别设备类型。 */
         let isPad = UIDevice.current.userInterfaceIdiom == .pad
         let padFlag = isPad ? "window.__yqIsPad = true;" : "window.__yqIsPad = false;"
         let bridgeSrc = padFlag + "\n" + BridgeJS.source
@@ -137,19 +137,6 @@ struct WebViewContainer: UIViewRepresentable {
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            // uni.webview.js 在页面脚本里会覆盖 window.uni，这里重新指回原生通道
-            let bind = """
-            (function(){
-              try {
-                if (!window.uni) window.uni = {};
-                window.uni.postMessage = function(m){
-                  try { window.webkit.messageHandlers.yuanqi.postMessage({t:'uni', data:m}); } catch(e){}
-                };
-              } catch(e){}
-            })();
-            """
-            webView.evaluateJavaScript(bind, completionHandler: nil)
-
             // 免注册买断状态：用 StoreKit currentEntitlements 作为权威，
             // 注入 window.__yqLifetime 供 H5 的 msAccess() 判定，不依赖自建账号。
             self.injectLifetimeState()

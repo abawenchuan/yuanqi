@@ -120,9 +120,9 @@ function msEnsureWall() {
   if (w) return w;
   w = document.createElement('div');
   w.id = 'ms-wall';
-  /* App Store 一次性买断（非消耗型）。按苹果准则 3.1.1 走 IAP，
-     3.1.2 的「自动续期披露」在这里不适用——因为我们根本不是订阅。
-     非消耗型必须提供「恢复购买」，所以下面这颗按钮是审核要点，别删。 */
+  /* App Store 一次性买断（非消耗型），通过 IAP 完成。
+     本产品不是订阅，因此不涉及自动续期披露。
+     非消耗型商品提供「恢复购买」入口，供用户在换机或重装后找回已购权益。 */
   w.innerHTML = `
     <div class="ms-card">
       <div class="ms-brand">Origin</div>

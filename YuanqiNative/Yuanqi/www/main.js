@@ -1,8 +1,8 @@
 /* ============ 主入口：渲染周期表 + 层级导航 ============ */
 
 /* 设备形态检测：iPad / 平板打上 body.is-pad，CSS 据此切到大屏布局。
-   iPadOS 13+ 的 UA 伪装成 Macintosh，但 maxTouchPoints > 1，据此识别；
-   Android 平板 UA 不带 Mobile。iOS 壳也可注入 window.__yqIsPad 显式声明。 */
+   iPadOS 13+ 会将 UA 报告为 Macintosh，用 maxTouchPoints > 1 识别平板；
+   iOS 原生层也可注入 window.__yqIsPad 显式声明设备类型。 */
 (function () {
   try {
     var ua = navigator.userAgent || '';
