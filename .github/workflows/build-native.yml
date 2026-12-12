@@ -2,11 +2,10 @@
 # 源起 · iOS 原生套壳打包上传（走 xcodebuild，不碰 DCloud）
 # ------------------------------------------------------------
 # 从天涯咫尺（tianya-ios）验证过的链路移植而来：
-#   macOS runner + Xcode 26 + 手动签名 + App Store Connect API Key
+#   macos-15-intel + Xcode 26 + 手动签名 + App Store Connect API Key
 # 差别只在 bundle id / 证书 / 描述文件换成源起自己的。
-# runner 用 macos-latest（Apple Silicon）：该池容量远大于 macos-15-intel，
-# 2026-12 期间 Intel 池多次出现 job 排队 15 分钟拿不到 runner 被取消的情况；
-# 打包步骤（选 Xcode/签名/xcodegen/xcodebuild）与构建机架构无关，切 arm64 不影响产物。
+# 注意：arm64 / macos-latest 池在 2026-12 曾连续排队 15 分钟拿不到 runner 被取消；
+# 天涯咫尺项目历史验证过的稳定池是 macos-15-intel，此处恢复该写法。
 #
 # 触发：Actions → 「源起 · iOS 原生打包」→ Run workflow
 # 产物：签名 IPA 上传 TestFlight 内部测试组，同时留 Artifact。
@@ -23,7 +22,7 @@ on:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 45
 
     steps:
