@@ -7,8 +7,7 @@
   try {
     var ua = navigator.userAgent || '';
     var pad = /iPad/.test(ua)
-      || (/Macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 1)
-      || (/Android/.test(ua) && !/Mobile/.test(ua));
+      || (/Macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 1);
     if (pad || window.__yqIsPad === true) document.body.classList.add('is-pad');
   } catch (e) {}
 })();
@@ -111,12 +110,11 @@ function updateLangBtn() {
 // ============ 关于 / 合规信息 ============
 // 备案号拿到真实值后，只改这里即可（同时改 product-site 四个网页页脚）
 const YQ_ABOUT = {
-  /* 版本号动态取自安装包（原生注入的 YQNative.runtime.appInfo），不再手写，避免和
+  /* 版本号动态取自安装包（原生注入的 YQBridge.version / __yqAppVersion），不再手写，避免和
      Info.plist / App Store Connect 对不上 */
   ver: (function () {
     try {
-      var v = window.YQNative && YQNative.runtime && YQNative.runtime.appInfo && YQNative.runtime.appInfo();
-      if (v && v.version) return 'V' + v.version;
+      if (window.YQBridge && window.YQBridge.version) return 'V' + window.YQBridge.version;
     } catch (e) {}
     try { if (window.__yqAppVersion) return 'V' + window.__yqAppVersion; } catch (e) {}
     return 'V1.0';
@@ -196,6 +194,10 @@ function initBottomBar() {
   if (bs) bs.addEventListener('click', () => {
     exitPeriodicTableLayout();
     if (currentMode !== 'solar') openSolarView();
+  });
+  const bt = document.getElementById('btn-true');
+  if (bt) bt.addEventListener('click', () => {
+    try { if (window.solarTrueBridge && window.solarTrueBridge.open) window.solarTrueBridge.open(); } catch (e) {}
   });
 }
 

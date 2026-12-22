@@ -672,11 +672,13 @@ function applyLanguage() {
   const bbLabels = {
     'bb-element-label': currentElement ? (LANG==='en' ? (ELEMENT_NAME_EN[currentElement.symbol]||currentElement.name) + ' ' + currentElement.symbol : currentElement.name + ' ' + currentElement.symbol) : t('原子','Atom'),
     'bb-molecules-label': t('常见物质分子式','Common Molecules'),
-    'bb-solar-label': t('太阳系','Solar System')
+    'bb-solar-label': t('太阳系','Solar System'),
+    'bb-true-label': t('真实比例','True Scale')
   };
   document.getElementById('bb-element-label').textContent = bbLabels['bb-element-label'];
   document.getElementById('bb-molecules-label').textContent = bbLabels['bb-molecules-label'];
   const bsl = document.getElementById('bb-solar-label'); if (bsl) bsl.textContent = bbLabels['bb-solar-label'];
+  const btl = document.getElementById('bb-true-label'); if (btl) btl.textContent = bbLabels['bb-true-label'];
 
   // 更新语言按钮文字（含右侧栏三个竖排键的小标签）
   const ltxt = document.getElementById('lang-btn-txt');

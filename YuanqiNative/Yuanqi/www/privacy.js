@@ -23,7 +23,7 @@ const PRIVACY = {
       { h: '二、我们不收集什么', blocks: [
         { p: '本软件没有广告 SDK、没有统计 SDK、没有第三方登录，下列信息我们从不读取、不上传：' },
         { ul: [
-          '设备标识符（IMEI / OAID / IDFA / Android ID / MAC 地址）',
+          '设备标识符（如 IDFA、IDFV）',
           '精确或粗略地理位置',
           '通讯录、短信、通话记录',
           '相册、摄像头、麦克风',
@@ -98,12 +98,12 @@ const PRIVACY = {
     sections: [
       { h: '1. Who we are', blocks: [
         { p: `${PRIVACY_APP} is created and maintained by individual developer ${PRIVACY_CREATOR} ("we"). This policy explains how we handle information when you use the app.` },
-        { p: 'In one sentence: <b>the app needs no sign-up — download and use it; an account is entirely optional, and only if you choose to register do we store your email and a password hash that cannot be reversed.</b>' }
+        { p: 'In one sentence: <b>the app needs no sign-up and we do not create any account. You do not fill in an email or a password; after the free trial, a one-time in-app purchase with your Apple ID unlocks everything permanently.</b>' }
       ]},
       { h: '2. What we never collect', blocks: [
         { p: 'The app contains no advertising SDK, no analytics SDK and no third-party login. We never read or upload:' },
         { ul: [
-          'Device identifiers (IMEI / OAID / IDFA / Android ID / MAC address)',
+          'Device identifiers (such as IDFA or IDFV)',
           'Precise or coarse location',
           'Contacts, SMS or call logs',
           'Photos, camera or microphone',

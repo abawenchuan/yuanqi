@@ -1081,3 +1081,8 @@ body.is-pad .sync-btn, body.is-pad .chat-send { font-size:15px; }
 body.is-pad #welcome.dl-hero { padding:24px 6vw; }
 body.is-pad #welcome.dl-hero .dl-shell { max-width:680px; }
 
+
+/* 底部「真实比例」一级入口：金色强调，区别于其它三个浏览模式 */
+.bb-true { color:#ffd98a; }
+.bb-true .bb-label { letter-spacing:.5px; }
+.bb-true:active { background:rgba(255,217,138,.15); }

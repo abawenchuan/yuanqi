@@ -605,7 +605,7 @@ function startSolarCanvas(selectedName) {
   window.addEventListener('resize', resize);
 
   /* ---------------- 全屏：CSS 铺满 + 浏览器支持时再叠一层系统全屏 ----------------
-     Android WebView / iOS Safari 不一定有 Fullscreen API，所以以 CSS 为准，
+     部分 WebView 不一定暴露 Fullscreen API，所以以 CSS 为准，
      原生全屏只是顺手关掉地址栏（失败也不影响）。
      App 里额外调原生 YQHost.setImmersive()：否则状态栏还在，画面和按钮会被状态栏图标压住。 */
   let fsNative = false;

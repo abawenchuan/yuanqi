@@ -204,8 +204,8 @@ enum IAPBridge {
         obj["data"] = data ?? NSNull()
         guard let jsonData = try? JSONSerialization.data(withJSONObject: obj, options: []),
               let json = String(data: jsonData, encoding: .utf8) else {
-            return "window.__nativeBilling({});"
+            return "window.__yqIAP({});"
         }
-        return "window.__nativeBilling(\(json));"
+        return "window.__yqIAP(\(json));"
     }
 }

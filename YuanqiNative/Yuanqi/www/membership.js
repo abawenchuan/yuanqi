@@ -6,7 +6,7 @@
        权威来源是 Apple 的 Transaction.currentEntitlements，原生在启动 / 购买成功
        / 恢复购买后注入 window.__yqLifetime，换设备用同一 Apple ID「恢复购买」找回
        **没有订阅、没有自动续费**，苹果准则里属于「非消耗型项目」
-     · 不设本站账号：不收邮箱、不收密码、没有激活码、没有后台白名单
+     · 免注册：不设网站账号，不收邮箱与密码；解锁仅通过 App Store 内购
    依赖：lang.js（t）、bridge-ios.js（window.YQBilling）、原生注入的 __yqLifetime
    ================================================= */
 const MS_FIRST_KEY = 'origin_first_run';   // 首次打开时间（毫秒）
