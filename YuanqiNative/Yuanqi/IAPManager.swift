@@ -11,12 +11,8 @@ struct IAPPurchase {
 
     func toDict() -> [String: Any] {
         return [
-            "transactionReceipt": token,
-            "token": token,
             "transactionId": transactionId,
-            "productIdentifier": productId,
-            "products": [productId],
-            "acknowledged": true
+            "productIdentifier": productId
         ]
     }
 }

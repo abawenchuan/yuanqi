@@ -296,9 +296,6 @@ function openSolarView(selectedName) {
   buildSolarList(selectedName);
   startSolarCanvas(selectedName || null);
 
-  if (!window.__applying && typeof reportState === 'function') {
-    reportState({ level: 'solar', planet: selectedName || '' });
-  }
 }
 
 /* 模拟时钟 = 「此刻的真实时刻」+「快进累计的天数」。

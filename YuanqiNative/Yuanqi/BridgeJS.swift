@@ -35,8 +35,7 @@ enum BridgeJS {
       /* 宿主能力（主页面与包内 iframe 通用；bridge-ios.js 会补齐其余能力） */
       window.YQHost = window.YQHost || {
         openUrl: function(url){ post({ t: 'open', url: String(url) }); },
-        setImmersive: function(on){ post({ t: 'immersive', on: !!on }); },
-        setOrientation: function(){}
+        setImmersive: function(on){ post({ t: 'immersive', on: !!on }); }
       };
     })();
     """

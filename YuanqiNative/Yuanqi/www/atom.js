@@ -231,15 +231,6 @@ function startAtomView(el) {
 
     const S = R * zoom;  // 归一化坐标 → 像素的唯一缩放点
 
-    // 讲课同步：老师端上报视角；学生端跟随老师视角
-    if (window.__syncRole === 'teacher') {
-      window.__viewInfo = { rotX, rotY, zoom };
-    } else if (window.__syncRole === 'student' && window.__applyView) {
-      rotX = window.__applyView.rotX;
-      rotY = window.__applyView.rotY;
-      zoom = window.__applyView.zoom;
-    }
-
     // ============ 电子云模型（概率密度云）============
     if (atomModel === 'cloud') {
       drawElectronCloud();

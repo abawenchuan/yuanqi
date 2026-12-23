@@ -11,7 +11,7 @@
   <div id="app">
     <div id="main-layout">
       <div id="content-view">
-        <!-- 欢迎页（源起引擎要求此元素存在，太阳系打开时自动隐藏） -->
+        <!-- 欢迎页（页面打开时展示，进入视图后隐藏） -->
         <div id="welcome">
           <div class="welcome-title">太阳系</div>
           <div class="welcome-sub">两个视角，看同一片星空</div>
@@ -54,8 +54,7 @@
       try {
         var ua = navigator.userAgent || '';
         var pad = /iPad/.test(ua)
-          || (/Macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 1)
-          || (/Android/.test(ua) && !/Mobile/.test(ua));
+          || (/Macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 1);
         if (pad || window.__yqIsPad === true) document.body.classList.add('is-pad');
       } catch (e) {}
     })();

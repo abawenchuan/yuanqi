@@ -248,8 +248,8 @@
   }
 
   /* ---------------- 缓存 ----------------
-     存 localStorage 而不是 IndexedDB：APK 是从 file:// 加载的，
-     IndexedDB 在 file:// 下直接抛 SecurityError，localStorage 反而能用。 */
+     存 localStorage 而不是 IndexedDB：包内页面以 file:// 加载，
+     IndexedDB 在 file:// 下可能抛 SecurityError，localStorage 更稳妥。 */
   function saveCache(o) {
     try { localStorage.setItem(CACHE_KEY, JSON.stringify(o)); } catch (e) {}
   }

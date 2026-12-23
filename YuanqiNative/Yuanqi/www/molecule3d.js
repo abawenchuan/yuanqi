@@ -407,15 +407,6 @@ function startMoleculeView(mol, mode) {
     const ctx = st.ctx;
     if (!ctx || st.w<10) return;
 
-    // 讲课同步：老师端上报视角；学生端跟随老师视角
-    if (window.__syncRole === 'teacher') {
-      window.__viewInfo = { rotX: st.rotX, rotY: st.rotY, zoom: st.zoom };
-    } else if (window.__syncRole === 'student' && window.__applyView) {
-      st.rotX = window.__applyView.rotX;
-      st.rotY = window.__applyView.rotY;
-      st.zoom = window.__applyView.zoom;
-    }
-
     if (st.auto && Date.now()-st.lastTouch > 2500) st.rotY += 0.007;
 
     ctx.clearRect(0,0,st.w,st.h);

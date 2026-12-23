@@ -38,8 +38,6 @@ function msFirstRun() {
   } catch (e) { return msNow(); }
 }
 
-function msCachedEnt() { return null; }
-
 /* ---------- 权限判定：StoreKit 买断 > 本地试用 ----------
    买断的权威是 Apple 的 Transaction.currentEntitlements，
    原生在启动 / 购买成功后写入 window.__yqLifetime。不依赖任何自建账号。 */

@@ -86,14 +86,11 @@
       setTimeout(pushInsets, 120);
       setTimeout(pushInsets, 400);
     },
-    /* 本 App 仅竖屏，保留空方法兼容旧调用点 */
-    setOrientation: function () {}
   };
 
   window.YQHost = window.YQHost || HostBridge;
   if (!window.YQHost.openUrl) window.YQHost.openUrl = HostBridge.openUrl;
   if (!window.YQHost.setImmersive) window.YQHost.setImmersive = HostBridge.setImmersive;
-  if (!window.YQHost.setOrientation) window.YQHost.setOrientation = HostBridge.setOrientation;
 
   /* ---------- 3. iOS 样式修正 ---------- */
   function injectCss() {

@@ -19,7 +19,7 @@ struct WebViewContainer: UIViewRepresentable {
 
         let contentController = WKUserContentController()
         contentController.add(context.coordinator, name: "yuanqi")
-        // 注入 mock 桥：在任何页面脚本之前执行
+        // 注入本 App 原生桥：在任何页面脚本之前执行
         /* iPadOS 13+ 会将 UA 报告为 Macintosh，仅靠 maxTouchPoints 判断平板
            个别情况会漏判 → iPad 横屏误用手机画幅。
            这里用 UIKit 的 idiom 在文档开始前显式注入 __yqIsPad，可靠识别设备类型。 */

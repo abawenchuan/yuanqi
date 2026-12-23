@@ -782,9 +782,6 @@ function openSolarView(selectedName) {
   buildSolarList(selectedName);
   startSolarCanvas(selectedName || null);
 
-  if (!window.__applying && typeof reportState === 'function') {
-    reportState({ level: 'solar', planet: selectedName || '' });
-  }
 }
 
 /* 模拟时钟 = 「此刻的真实时刻」+「快进累计的天数」。
@@ -1599,12 +1596,9 @@ function startSolarCanvas(selectedName) {
       if (window.YQHost && typeof YQHost.setImmersive === 'function') YQHost.setImmersive(!!on);
     } catch (_) {}
   }
-  /* 全屏 = 横屏（16:9 或更宽）：App 走原生，网页走 Fullscreen API 的方向锁 */
+  /* 全屏视图：由系统根据设备方向显示，网页环境可用 Fullscreen API 的方向锁 */
   function sysOrientation(on) {
     try {
-      if (window.YQHost && typeof YQHost.setOrientation === 'function') {
-        YQHost.setOrientation(on ? 'landscape' : 'portrait');
-      }
     } catch (_) {}
     try {
       if (!window.YQHost && screen.orientation) {

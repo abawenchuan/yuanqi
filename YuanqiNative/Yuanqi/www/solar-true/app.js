@@ -19,12 +19,11 @@ function t(zh, en) { return LANG === 'en' ? en : zh; }
 /* 英文资料词典占位（openPlanetDetail 在 LANG!=='en' 时不读取，给出空对象兜底） */
 const PLANET_EN = {}, SUN_EN = {}, GALLERY_EN = {}, STATS_KEY_EN = {};
 
-/* ---------- 源起 main.js 里的全局状态与工具（引擎有引用） ---------- */
+/* ---------- 本视图用到的全局状态与兼容函数 ---------- */
 let currentLevel = 'solar';
 let currentMode = 'solar';
-function reportState() {}
 function destroyMoleculeScene() {}
-function goBack() {}   // 经典版总览左上角的 ‹ 在独立版里没有上级页面，置空
+function goBack() {}   // 本视图为顶层视图，返回键由外层处理
 
 /* 高分屏适配：canvas 按物理像素建立（DPR 倍），绘制坐标系保持 CSS 像素 */
 function setupHiDPI(canvas, ctx, w, h) {

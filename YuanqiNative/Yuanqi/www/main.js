@@ -37,9 +37,6 @@ function getNeutrons(number) {
 let currentLevel = 'table'; // table -> atom -> nucleus -> nucleon -> quark -> string
 let currentElement = null;
 
-// 讲课同步已移除，这里留空占位，避免遗留调用报错
-function reportState() {}
-
 // 高分屏适配：canvas 按物理像素建立（DPR 倍），绘制坐标系保持 CSS 像素 → 文字线条锐利无锯齿
 function setupHiDPI(canvas, ctx, w, h) {
   const dpr = window.devicePixelRatio || 1;
@@ -295,10 +292,6 @@ function openMolecule(mol) {
   document.querySelectorAll('#periodic-table .mol-item').forEach(item => {
     item.classList.toggle('selected', item.dataset.formula === mol.formula);
   });
-  // 讲课同步
-  if (!window.__applying && typeof reportState === 'function') {
-    reportState({ level: 'molecule', formula: mol.formula });
-  }
 }
 
 // 底部栏"元素"按钮：切回元素周期表模式
@@ -325,10 +318,6 @@ function backToElement() {
       <div class="welcome-title">${t('源起','Origin')}</div>
       <div class="welcome-sub">${t('右侧选一个元素','Pick an element on the right')}<br>${t('探索它的微观世界','and explore its micro world')}</div>
     `;
-  }
-  // 讲课同步：回到欢迎页
-  if (!window.__applying && typeof reportState === 'function') {
-    reportState({ level: 'table' });
   }
 }
 
@@ -414,12 +403,6 @@ function pushLevel(level, el, extra) {
   navStack.push({ level, el, type: extra && extra.type, quarkIdx: extra && extra.quarkIdx, isProton: extra && extra.isProton });
   currentLevel = level;
   currentElement = el;
-  // 讲课同步：老师进入 nucleus/nucleon/quark 层 → 推给学生
-  if (!window.__applying && typeof reportState === 'function' && el) {
-    if (level === 'nucleus') reportState({ level: 'nucleus', el: el.number });
-    else if (level === 'nucleon') reportState({ level: 'nucleon', el: el.number, ntype: extra && extra.type });
-    else if (level === 'quark') reportState({ level: 'quark', el: el.number });
-  }
 }
 
 // 星空背景
@@ -594,10 +577,6 @@ function openElement(el) {
   zv.classList.add('active');
   startAtomView(el);
 
-  // 讲课同步：老师切换元素 → 推给学生
-  if (!window.__applying && typeof reportState === 'function') {
-    reportState({ level: 'atom', el: el.number });
-  }
 }
 
 // 返回上一级（基于导航栈）

@@ -2453,13 +2453,9 @@ function openTrueView() {
     } catch (_) {}
   }
   function tvIsFs() { return wrap.classList.contains('solar-fs'); }
-  /* 全屏 = 横屏：App 里走原生 setRequestedOrientation（WebView 的 screen.orientation.lock 不可靠），
-     网页里退而用 Fullscreen API 的方向锁。 */
+  /* 全屏时由系统根据设备方向显示，网页环境可用 Fullscreen API 的方向锁。 */
   function tvSysOrientation(on) {
     try {
-      if (window.YQHost && typeof YQHost.setOrientation === 'function') {
-        YQHost.setOrientation(on ? 'landscape' : 'portrait');
-      }
     } catch (_) {}
     try {
       if (!window.YQHost && screen.orientation) {
